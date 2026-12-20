@@ -1,5 +1,5 @@
 <!-- mcp-name: io.github.harry-water/topicboard-mcp -->
-# Keep your favorite AI apps. Let them work together.
+# TopicBoard — hand off work between Codex, Claude Code and Antigravity
 
 [![CI](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/topicboard-mcp)](https://pypi.org/project/topicboard-mcp/)
@@ -9,15 +9,25 @@
 
 [English](https://github.com/harry-water/topicboard-mcp#readme) | [简体中文](https://github.com/harry-water/topicboard-mcp/blob/main/README.zh-CN.md)
 
-**TopicBoard** is a lightweight local MCP server. Connect each app once, then keep using its native interface, familiar chat box and keyboard shortcuts.
+**Switch coding agents without pasting the same Markdown file into every chat.** TopicBoard is a local MCP server. Save the current task, decisions and next step once, then ask the next app to read the same topic.
 
-Ask Antigravity to save a draft to a topic. Open Codex and ask it to pick up from that topic. You can switch tools without copying the conversation or explaining the task all over again.
+For example, here’s how you could track down a failing test in one checkout:
+
+1. **Codex** saves the failing command, the error and what it already ruled out.
+2. **Claude Code** reads the topic, tries a fix and records the changed files and test result.
+3. **Antigravity** reads the update, reviews the diff in the checkout and saves any remaining concerns.
+
+You open each app yourself. Only saved updates go into the local SQLite board. Chat histories stay separate, and the code stays in your working directory.
+
+**[Connect your apps](#connect-your-apps)** · **[Try the coding handoff](#try-a-coding-handoff)**
+
+### Watch a different handoff in 33 seconds
+
+In this recording, Antigravity drafts an FAQ, Codex translates it and WorkBuddy checks both versions.
 
 [![Antigravity drafts an English FAQ, Codex translates it into Chinese, and WorkBuddy checks both versions in their own desktop windows.](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-native-apps.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)
 
 **[Download the 33-second demo (1080p MP4)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)** · [Setup](#connect-your-apps) · [Try the same handoff](#try-the-handoff-from-the-video) · Recorded with 0.1.2
-
-**What gets shared?** Only the updates saved to a topic. TopicBoard keeps them in a local SQLite database on the same computer, separate from each app’s chat history. You decide when to switch apps and what to ask next. Chats don’t sync automatically.
 
 <details>
 <summary>How we recorded the demo</summary>
@@ -57,16 +67,17 @@ Keep that environment in place. Reactivate it in a new terminal before using the
 
 ### Initialize one board and generate a config for each tool
 
-For a new board, choose only the tools you use. Each needs a **distinct** lowercase client name. The first name owns the example. Change the names in these commands to match your setup.
+For a new board, choose only the tools you use. WorkBuddy is only needed for the FAQ example. Each needs a **distinct** lowercase client name. The first name owns the example. Change the names in these commands to match your setup.
 
 ```sh
-topicboard init --clients codex,antigravity,workbuddy --with-example
+topicboard init --clients codex,claude,antigravity,workbuddy --with-example
 topicboard snippet --client codex --format toml
+topicboard snippet --client claude --format claude
 topicboard snippet --client antigravity --format json
 topicboard snippet --client workbuddy --format json --no-render
 ```
 
-Paste each snippet into the corresponding MCP settings. Use `--format claude` for Claude Code or `--format json` for Cursor. Snippets include the resolved data and view directories so GUI apps can find the same board. When using a custom board, use the same environment or explicit directory flags while generating snippets. For separate boards, choose separate views directories.
+Paste each snippet into the corresponding MCP settings. The client name `claude` refers to Claude Code. For Cursor, use `--format json`. Snippets include the resolved data and view directories so GUI apps can find the same board. When using a custom board, use the same environment or explicit directory flags while generating snippets. For separate boards, choose separate views directories.
 
 - The database, configuration and backups live under `~/.local/share/topicboard` by default. Set `TOPICBOARD_DATA_DIR` or `--data-dir` to override. Markdown views default to `~/TopicBoard`. Set `TOPICBOARD_VIEWS_DIR` or `--views-dir` to override. Use `--lang zh` for Chinese views.
 - A sandboxed client can use `--no-render` if it can write to SQLite but cannot update the views. Another render-capable client can refresh them.
@@ -86,12 +97,33 @@ Paste each snippet into the corresponding MCP settings. Use `--format claude` fo
 Choose this route instead of the installed commands above. Initialize first, then generate a durable launcher for each tool. The last command shows what the MCP host runs over stdio.
 
 ```sh
-uvx --from topicboard-mcp topicboard init --clients codex,antigravity,workbuddy --with-example
+uvx --from topicboard-mcp topicboard init --clients codex,claude,antigravity,workbuddy --with-example
 uvx --from topicboard-mcp topicboard snippet --client codex --format toml --uvx
 uvx topicboard-mcp --client codex
 ```
 
 For a source checkout, substitute `PYTHONPATH="$PWD/src" python3 -m topicboard` for `topicboard` in the installed examples. Registry clients must supply `--client`. Before initialization the server can list tools. Calls return `NOT_INITIALIZED` until the board exists. Check your directory before creating a new one.
+
+## Try a coding handoff
+
+Connect Codex, Claude Code and Antigravity to the same board. Open the same project checkout in each app. Create a topic once in your terminal:
+
+```sh
+topicboard create test-fix --mode relay --template project \
+  --title "Fix a failing test" --goal "Reproduce, fix and review one failure" \
+  --scope "One local checkout. Record commands and results. No commits or pushes." \
+  --owner codex --members codex,claude,antigravity
+```
+
+Give Codex a failing test command you trust, then try these prompts one at a time:
+
+| App | What to ask |
+| --- | --- |
+| Codex | Run the test. Save the command, failure and anything you ruled out to TopicBoard topic `test-fix`. Leave the code unchanged. |
+| Claude Code | Read `test-fix`. Reproduce the failure, make the smallest fix you can and rerun the test. Save the changed paths and result to the topic. |
+| Antigravity | Read `test-fix` and inspect the local diff. Check whether the fix covers the original failure. Save your findings without editing the code. |
+
+If you prefer a generated prompt, ask Codex to use `topic_handoff` for `test-fix` with `to=claude`. Paste the prompt into Claude Code with your instructions. [How handoff prompts work](#pass-the-work-on).
 
 ## Try the handoff from the video
 
