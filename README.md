@@ -5,6 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/topicboard-mcp)](https://pypi.org/project/topicboard-mcp/)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/harry-water/topicboard-mcp/blob/main/LICENSE)
+[![TopicBoard on Glama](https://glama.ai/mcp/servers/harry-water/topicboard-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harry-water/topicboard-mcp)
 
 [English](https://github.com/harry-water/topicboard-mcp#readme) | [简体中文](https://github.com/harry-water/topicboard-mcp/blob/main/README.zh-CN.md)
 
@@ -26,6 +27,15 @@ We started each turn on one Mac. Antigravity saved the English draft at v2, Code
 The footage shows three separate native windows. We ran the Codex turn through the official `app-server`, then opened the completed conversation in the Codex desktop app. We cropped the recordings, placed the windows side by side for the opening and closing shots, and trimmed the waits.
 
 </details>
+
+## When is a shared file enough?
+
+| What you need | A good fit |
+| --- | --- |
+| Leave a note for the next app | A Markdown file works well when one writer edits it at a time. |
+| Update a task from two apps at once | TopicBoard checks the topic version so the second writer can read any changes before retrying. |
+| Get two independent reviews | In blind mode, each app’s review stays hidden from the other over MCP until you reveal both from the CLI. |
+| Start agents automatically or work across machines | Consider a workflow runner or a networked service. With TopicBoard, you start each turn on the same computer. |
 
 ## Connect your apps
 

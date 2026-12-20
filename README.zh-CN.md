@@ -4,6 +4,7 @@
 [![PyPI](https://img.shields.io/pypi/v/topicboard-mcp)](https://pypi.org/project/topicboard-mcp/)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/harry-water/topicboard-mcp/blob/main/LICENSE)
+[![TopicBoard on Glama](https://glama.ai/mcp/servers/harry-water/topicboard-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harry-water/topicboard-mcp)
 
 [English](https://github.com/harry-water/topicboard-mcp#readme) | [简体中文](https://github.com/harry-water/topicboard-mcp/blob/main/README.zh-CN.md)
 
@@ -25,6 +26,15 @@
 画面来自三个独立的原生窗口。Codex 这一步通过官方 `app-server` 执行，完成后在 Codex 桌面客户端打开真实会话录制。剪辑时裁切了画面，略去了等待时间，片头和片尾将三个窗口并排展示。
 
 </details>
+
+## 什么时候用共享文件就够了？
+
+| 想做的事 | 可以怎么选 |
+| --- | --- |
+| 给下一个工具留几句话 | 如果每次只有一方改动，一份 Markdown 文件就够了。 |
+| 两个工具同时更新一项任务 | TopicBoard 会检查主题版本。后写入的工具可以先读新增内容，再决定怎么改。 |
+| 让两个工具独立审稿 | 用 TopicBoard 的盲评模式。通过 MCP 读取时，双方看不到彼此的意见，直到你在终端揭晓。 |
+| 自动唤起下一个工具，或让多台电脑协作 | 可以考虑工作流引擎或联网协作服务。使用 TopicBoard 时，每一轮都由你在同一台电脑上发起。 |
 
 ## 接入你常用的 AI 工具
 
