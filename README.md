@@ -1,5 +1,5 @@
 <!-- mcp-name: io.github.harry-water/topicboard-mcp -->
-# TopicBoard — hand off work between Codex, Claude Code and Antigravity
+# TopicBoard — switch coding agents without starting over
 
 [![CI](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/topicboard-mcp)](https://pypi.org/project/topicboard-mcp/)
@@ -9,34 +9,50 @@
 
 [English](https://github.com/harry-water/topicboard-mcp#readme) | [简体中文](https://github.com/harry-water/topicboard-mcp/blob/main/README.zh-CN.md)
 
-**Switch coding agents without pasting the same Markdown file into every chat.** TopicBoard is a local MCP server. Save the current task, decisions and next step once, then ask the next app to read the same topic.
+**What did the last agent rule out?** Save the failing command, the evidence and the next step in Codex. Open Claude Code or Antigravity and ask it to read the same topic.
 
-For example, here’s how you could track down a failing test in one checkout:
+If another window has posted a new result, TopicBoard rejects an update based on the old version. You can read what changed before you try again.
 
-1. **Codex** saves the failing command, the error and what it already ruled out.
-2. **Claude Code** reads the topic, tries a fix and records the changed files and test result.
-3. **Antigravity** reads the update, reviews the diff in the checkout and saves any remaining concerns.
+[Run the demo](#try-a-handoff-without-configuring-any-ai-apps) · [Connect two apps](#connect-your-apps) · [Watch real apps](#three-apps-one-faq) · [Set up blind review](#independent-blind-review)
 
-You open each app yourself. Only saved updates go into the local SQLite board. Chat histories stay separate, and the code stays in your working directory.
+| Can a stale save erase a new result? | Can two reviewers work independently? |
+| :--- | :--- |
+| [![A stale save overwrites an unguarded file. TopicBoard rejects the same stale update.](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-handoff.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-handoff.mp4) | [![Two reviewers submit separately. Reveal both findings together.](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-blind.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-blind.mp4) |
+| [Download handoff MP4](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-handoff.mp4) | [Download blind review MP4](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-blind.mp4) |
 
-**[Connect your apps](#connect-your-apps)** · **[Try the coding handoff](#try-a-coding-handoff)**
+Both clips replay real MCP and CLI results from TopicBoard 0.1.3 using the same shipping rule. [The script](https://github.com/harry-water/topicboard-mcp/blob/main/docs/demos/replay.py) supplies the client requests, sample reviews and reveal step. The file comparison uses a plain Markdown overwrite without editor conflict checks or Git merges. Blind review shows what each client can read through MCP.
 
-### Watch a different handoff in 33 seconds
+**Local MCP server** · macOS and Linux · Python 3.9+ standard library · SQLite · No extra account. You start each turn and choose what to share. Chats stay separate. Source files stay in your checkout.
 
-In this recording, Antigravity drafts an FAQ, Codex translates it and WorkBuddy checks both versions.
+## Try a handoff without configuring any AI apps
 
-[![Antigravity drafts an English FAQ, Codex translates it into Chinese, and WorkBuddy checks both versions in their own desktop windows.](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-native-apps.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)
+Start in a fresh directory. The demo uses a temporary board. No model or API key required.
 
-**[Download the 33-second demo (1080p MP4)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)** · [Setup](#connect-your-apps) · [Try the same handoff](#try-the-handoff-from-the-video) · Recorded with 0.1.2
+```sh
+git clone https://github.com/harry-water/topicboard-mcp.git
+cd topicboard-mcp
+python3 docs/demos/replay.py
+```
+
+Look for `VERSION_CONFLICT` on the stale write. Then watch the lead go from seeing zero private reviews to seeing both after the CLI reveal.
 
 <details>
-<summary>How we recorded the demo</summary>
+<summary>Also try a three-client relay with retries and closure</summary>
 
-We started each turn on one Mac. Antigravity saved the English draft at v2, Codex added a Chinese translation at v3, and WorkBuddy checked all five points at v4. These are versions of one topic, `native-apps`.
+Run `python3 examples/relay.py` in the same checkout. The [relay demo](https://github.com/harry-water/topicboard-mcp/blob/main/examples/relay.py) starts three local MCP processes against a temporary database. It simulates the clients and checks each result, including a concurrent write and a retry.
 
-The footage shows three separate native windows. We ran the Codex turn through the official `app-server`, then opened the completed conversation in the Codex desktop app. We cropped the recordings, placed the windows side by side for the opening and closing shots, and trimmed the waits.
+```text
+v2  Codex records the reviewer. Antigravity reads its assignment.
+v4  WorkBuddy receives one update. Retrying v3 leaves the board at v4.
+v5  Two writers submit against v4. One wins, the other gets VERSION_CONFLICT.
+v7  Codex releases the assignment and closes. WorkBuddy confirms closure.
+```
+
+For conflict resolution and blind review, run `python3 examples/demo.py` in the same checkout.
 
 </details>
+
+If TopicBoard helped you pick up a real task, a star helps others find it. [Got stuck?](https://github.com/harry-water/topicboard-mcp/issues) Tell us which two apps you tried and where the handoff stopped. Please leave out private chats and tokens.
 
 ## When is a shared file enough?
 
@@ -67,7 +83,18 @@ Keep that environment in place. Reactivate it in a new terminal before using the
 
 ### Initialize one board and generate a config for each tool
 
-For a new board, choose only the tools you use. WorkBuddy is only needed for the FAQ example. Each needs a **distinct** lowercase client name. The first name owns the example. Change the names in these commands to match your setup.
+For Codex and Claude Code, use two distinct lowercase names. The first client owns the example topic.
+
+```sh
+topicboard init --clients codex,claude --with-example
+topicboard snippet --client codex --format toml
+topicboard snippet --client claude --format claude
+```
+
+<details>
+<summary>Using Antigravity or WorkBuddy too?</summary>
+
+For all of the examples below, use these commands instead on a fresh board. Initializing an existing board again preserves the membership of existing topics.
 
 ```sh
 topicboard init --clients codex,claude,antigravity,workbuddy --with-example
@@ -76,6 +103,8 @@ topicboard snippet --client claude --format claude
 topicboard snippet --client antigravity --format json
 topicboard snippet --client workbuddy --format json --no-render
 ```
+
+</details>
 
 Paste each snippet into the corresponding MCP settings. The client name `claude` refers to Claude Code. For Cursor, use `--format json`. Snippets include the resolved data and view directories so GUI apps can find the same board. When using a custom board, use the same environment or explicit directory flags while generating snippets. For separate boards, choose separate views directories.
 
@@ -104,6 +133,21 @@ uvx topicboard-mcp --client codex
 
 For a source checkout, substitute `PYTHONPATH="$PWD/src" python3 -m topicboard` for `topicboard` in the installed examples. Registry clients must supply `--client`. Before initialization the server can list tools. Calls return `NOT_INITIALIZED` until the board exists. Check your directory before creating a new one.
 
+## Start with two apps
+
+Open the same checkout in Codex and Claude Code. Once both can read `welcome-topic`, create a separate topic in your terminal.
+
+```sh
+topicboard create first-fix --mode relay --title "Check one failing test" \
+  --goal "Reproduce a failure and verify the next step" \
+  --scope "Local tests only. No edits or commits." --owner codex --members codex,claude
+```
+
+1. **Codex** — Give it a trusted test command. Ask it to reproduce the failure, save the command, the result and anything it ruled out to `first-fix`, then use `topic_handoff` with `to=claude`.
+2. **Claude Code** — Paste the generated prompt. Ask it to read the latest topic, explain which hypothesis is still open and record the result of one test you approve. Leave the files unchanged.
+
+A handoff prompt points to the topic. The receiving app still needs to read it. TopicBoard checks writes to its own records and does not lock your source files.
+
 ## Try a coding handoff
 
 Connect Codex, Claude Code and Antigravity to the same board. Open the same project checkout in each app. Create a topic once in your terminal:
@@ -124,6 +168,23 @@ Give Codex a failing test command you trust, then try these prompts one at a tim
 | Antigravity | Read `test-fix` and inspect the local diff. Check whether the fix covers the original failure. Save your findings without editing the code. |
 
 If you prefer a generated prompt, ask Codex to use `topic_handoff` for `test-fix` with `to=claude`. Paste the prompt into Claude Code with your instructions. [How handoff prompts work](#pass-the-work-on).
+
+## Three apps, one FAQ
+
+In this recording, Antigravity drafts an FAQ, Codex translates it and WorkBuddy checks both versions.
+
+[![Antigravity drafts an English FAQ, Codex translates it into Chinese, and WorkBuddy checks both versions in their own desktop windows.](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-native-apps.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)
+
+**[Download the 33-second demo (1080p MP4)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)** · [Setup](#connect-your-apps) · [Try the same handoff](#try-the-handoff-from-the-video) · Recorded with 0.1.2
+
+<details>
+<summary>How we recorded the demo</summary>
+
+We started each turn on one Mac. Antigravity saved the English draft at v2, Codex added a Chinese translation at v3, and WorkBuddy checked all five points at v4. These are versions of one topic, `native-apps`.
+
+The footage shows three separate native windows. We ran the Codex turn through the official `app-server`, then opened the completed conversation in the Codex desktop app. We cropped the recordings, placed the windows side by side for the opening and closing shots, and trimmed the waits.
+
+</details>
 
 ## Try the handoff from the video
 
@@ -186,25 +247,6 @@ Assignments record responsibility. They never run another agent, grant permissio
 - **Disagreements.** A client can revise its own claim. Other clients' latest claims and the owner's decision or resolution still count. A mismatch on the same subject blocks closure until the owner posts a resolution. Use a new subject for a different run. Comparisons use exact summaries, with narrow exceptions for simple durations such as `p99 is 18ms` and `p99 = 18 ms`. TopicBoard does not interpret arbitrary prose or verify the truth of evidence.
 - **Receipts.** If create or reveal returns `committed: true` with `projection: pending`, the change is already live. Revealed answers are visible to members. Check `topicboard show`, fix view access and run `topicboard render` on the same board. Do not repeat the action.
 - **Visibility.** MCP limits `shared` and `public` topics to listed members. Both render to a common Markdown directory, even for a subset of clients. Any program with access to that directory can read the files. `restricted` and `private` are frozen, CLI-only topics. Blind answers stay out of shared views until reveal.
-
-## Try a handoff without configuring any AI apps
-
-```sh
-git clone https://github.com/harry-water/topicboard-mcp.git
-cd topicboard-mcp
-python3 examples/relay.py
-```
-
-The [relay demo](https://github.com/harry-water/topicboard-mcp/blob/main/examples/relay.py) starts three local MCP processes against a temporary database. It simulates the clients and checks each result, including a concurrent write and a retry.
-
-```text
-v2  Codex records the reviewer. Antigravity reads its assignment.
-v4  WorkBuddy receives one update. Retrying v3 leaves the board at v4.
-v5  Two writers submit against v4. One wins, the other gets VERSION_CONFLICT.
-v7  Codex releases the assignment and closes. WorkBuddy confirms closure.
-```
-
-For conflict resolution and blind review, run `python3 examples/demo.py` in the same checkout.
 
 ## Independent blind review
 
