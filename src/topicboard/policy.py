@@ -221,10 +221,18 @@ def validate(tool: str, args: Any) -> None:
     check(not (args.get("use_cursor") and "since_version" in args), "AMBIGUOUS_CURSOR")
 
 
+def is_private_stat(st: os.stat_result) -> bool:
+    """Verify POSIX owner UID and private (0700/0600) mode bits where supported."""
+    if not hasattr(os, "getuid"):
+        return True
+    return st.st_uid == os.getuid() and (st.st_mode & 0o077) == 0
+
+
 def private_dir(path: Path, create: bool = True) -> Path:
-    """Ensure a directory is real (not a symlink), owned by current user, and mode 0700."""
+    """Ensure a directory is real (not a symlink), owned by current user, and mode 0700 on POSIX."""
     check(path.is_absolute(), "UNSAFE_DIRECTORY", path=str(path), hint="Path must be absolute.")
     check(not path.is_symlink(), "UNSAFE_DIRECTORY", path=str(path), hint="Directory must not be a symlink.")
+    check(not path.exists() or path.is_dir(), "UNSAFE_DIRECTORY", path=str(path), hint="Path exists and is not a directory.")
     if create:
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
     check(
@@ -235,7 +243,7 @@ def private_dir(path: Path, create: bool = True) -> Path:
     )
     st = path.stat()
     check(
-        path.is_dir() and st.st_uid == os.getuid() and (st.st_mode & 0o077) == 0,
+        path.is_dir() and is_private_stat(st),
         "UNSAFE_DIRECTORY",
         path=str(path),
         hint=f"Directory must be owned by you with mode 0700 (try: chmod 700 {path}).",

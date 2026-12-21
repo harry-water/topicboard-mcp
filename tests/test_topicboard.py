@@ -620,12 +620,15 @@ class TopicBoardTestCase(unittest.TestCase):
             Store(missing_data, self.views, initialize=False)
         self.assertEqual(ctx.exception.body["error"], "NOT_INITIALIZED")
 
-        # Pre-existing 0755 views dir must make `init` return ok=False and exit 2 with stderr hint
+        # Pre-existing unsafe views path must make `init` return ok=False and exit 2 with stderr hint
         env = {**os.environ, "PYTHONPATH": str(SRC)}
         d_dir = self.base / "bad_v_data"
         v_dir = self.base / "bad_v_views"
-        v_dir.mkdir(mode=0o755)
-        os.chmod(v_dir, 0o755)
+        if os.name == "nt":
+            v_dir.write_text("not a directory", encoding="utf-8")
+        else:
+            v_dir.mkdir(mode=0o755)
+            os.chmod(v_dir, 0o755)
         proc = subprocess.run(
             [sys.executable, "-m", "topicboard", "init", "--data-dir", str(d_dir), "--views-dir", str(v_dir)],
             env=env,

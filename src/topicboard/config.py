@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
-from topicboard.policy import DEFAULT_CLIENTS, LANGUAGES, check, check_client_name
+from topicboard.policy import DEFAULT_CLIENTS, LANGUAGES, check, check_client_name, is_private_stat
 
 CONFIG_FILENAME = "config.json"
 
@@ -53,9 +53,9 @@ def _read_config_file(data_dir: Path) -> dict:
         return {}
     check(not path.is_symlink() and path.is_file(), "UNSAFE_FILE")
     st = path.stat()
-    check(st.st_uid == os.getuid() and not (st.st_mode & 0o077), "UNSAFE_FILE")
+    check(is_private_stat(st), "UNSAFE_FILE")
     try:
-        obj = json.loads(path.read_text(encoding="utf-8"))
+        obj = json.loads(path.read_text(encoding="utf-8-sig"))
     except ValueError as exc:
         raise RuntimeError(f"Invalid config JSON at {path}: {exc}") from exc
     check(isinstance(obj, dict), "BAD_CONFIG")

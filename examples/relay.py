@@ -63,6 +63,11 @@ def connect(stack, command, env, label, *flags):
 def main():
     with tempfile.TemporaryDirectory(prefix="topicboard-relay-") as tmp, ExitStack() as stack:
         env = dict(HOME=tmp, PATH=os.environ.get("PATH", os.defpath), PYTHONUTF8="1")
+        if os.name == "nt":
+            env["USERPROFILE"] = tmp
+            for key in ("SYSTEMROOT", "PATHEXT"):
+                if key in os.environ:
+                    env[key] = os.environ[key]
         if "--installed" in sys.argv:
             cli = [shutil.which("topicboard")]
             mcp = [shutil.which("topicboard-mcp")]

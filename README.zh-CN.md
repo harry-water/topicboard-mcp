@@ -88,7 +88,7 @@ python3 docs/demos/replay.py
 
 ## 接入你常用的 AI 工具
 
-支持 macOS 和 Linux，运行时只用 Python 3.9+ 标准库。每个客户端各自启动一个 stdio MCP 进程。无需为 TopicBoard 注册账号、部署常驻服务或开放网络端口。也可以直接查看自动生成的只读 Markdown 进度记录。
+支持 macOS、Linux 和 Windows，运行时只用 Python 3.9+ 标准库。每个客户端各自启动一个 stdio MCP 进程。无需为 TopicBoard 注册账号、部署常驻服务或开放网络端口。也可以直接查看自动生成的只读 Markdown 进度记录。
 
 ### 安装和初始化
 

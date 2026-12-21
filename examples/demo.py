@@ -29,6 +29,8 @@ def banner(title: str) -> None:
 
 
 def main() -> None:
+    if os.name == "nt" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="topicboard-demo-") as tmp:
         base = Path(tmp)

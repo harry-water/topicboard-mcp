@@ -149,7 +149,8 @@ def save_managed(folder: Path, name: str, text: str) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(MARK + "\n" + text.rstrip() + "\n")
             out.flush()
-            os.fchmod(out.fileno(), 0o400)
+            if os.name != "nt" and hasattr(os, "fchmod"):
+                os.fchmod(out.fileno(), 0o400)
             os.fsync(out.fileno())
         os.replace(tmp_path, dest)
     finally:

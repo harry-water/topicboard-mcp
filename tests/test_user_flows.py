@@ -24,6 +24,11 @@ class UserFlows(unittest.TestCase):
         self.home = Path(tmp.name).resolve()
         self.env = dict(HOME=str(self.home), PYTHONPATH=str(SRC), PYTHONUTF8="1",
                         PATH=os.defpath, TOPICBOARD_DATA_DIR=str(self.home / "board"))
+        if os.name == "nt":
+            self.env["USERPROFILE"] = str(self.home)
+            for key in ("SYSTEMROOT", "PATHEXT"):
+                if key in os.environ:
+                    self.env[key] = os.environ[key]
         self.cli("init", "--lang", "zh", "--clients", "spark,codex,antigravity")
         self.db = Store(self.home / "board", self.home / "TopicBoard", lang="zh")
         self.addCleanup(self.db.close)
@@ -122,7 +127,8 @@ class UserFlows(unittest.TestCase):
         self.cli("export", "handoff", "-o", "out.md")
         out = self.home / "out.md"
         self.assertEqual(out.read_text(encoding="utf-8"), text)
-        self.assertEqual(out.stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":
+            self.assertEqual(out.stat().st_mode & 0o777, 0o600)
         out.write_text("keep")
         self.assertIn("OUTPUT_EXISTS", self.cli("export", "handoff", "-o", "out.md", code=2))
         self.assertEqual(out.read_text(), "keep")
@@ -142,9 +148,10 @@ class UserFlows(unittest.TestCase):
             self.assertNotIn("never-echo", res)
             return json.loads(res)["config_checks"][0]
         self.assertTrue(check_config("codex")["no_render"])
+        wrong_dir = str(self.home / "wrong")
         for flag, value, error in [("--client", "wrong", "CLIENT_MISMATCH"),
-                                   ("--data-dir", "/wrong", "DATA_DIR_MISMATCH"),
-                                   ("--views-dir", "/wrong", "VIEWS_DIR_MISMATCH")]:
+                                   ("--data-dir", wrong_dir, "DATA_DIR_MISMATCH"),
+                                   ("--views-dir", wrong_dir, "VIEWS_DIR_MISMATCH")]:
             self.assertEqual(check_config("codex", (flag, value), 2)["error"], error)
         self.assertEqual(check_config("antigravity", code=2)["error"], "NOT_A_MEMBER")
         file.write_text("never-echo")
@@ -204,12 +211,22 @@ class UserFlows(unittest.TestCase):
         self.assertIn("topic.members", err["hint"])
         self.assertIn("NOT_A_MEMBER", self.cli("handoff", "handoff", "--to", "outsider", code=2))
 
+    def _try_symlink(self, link: Path, target: Path, *, target_is_directory: bool = False) -> bool:
+        try:
+            link.symlink_to(target, target_is_directory=target_is_directory)
+            return True
+        except OSError:
+            if os.name == "nt":
+                return False
+            raise
+
     def test_export_directory_identity_and_exclusive_creation(self):
         for folder in ("board", "TopicBoard"):
             managed = self.home / folder
             alias = self.home / (folder + "-alias")
-            alias.symlink_to(managed, target_is_directory=True)
-            paths = [managed, alias]
+            paths = [managed]
+            if self._try_symlink(alias, managed, target_is_directory=True):
+                paths.append(alias)
             alternate = self.home / folder.swapcase()
             if alternate.exists() and alternate.samefile(managed):
                 paths.append(alternate)
@@ -217,10 +234,10 @@ class UserFlows(unittest.TestCase):
                 self.assertIn("UNSAFE_OUTPUT", self.cli("export", "handoff", "-o", str(p / "new.md"), code=2))
                 self.assertFalse((managed / "new.md").exists())
         link = self.home / "export.md"
-        link.symlink_to(self.home / "missing.md")
-        self.assertIn("OUTPUT_EXISTS", self.cli("export", "handoff", "-o", str(link), code=2))
-        self.assertTrue(link.is_symlink())
-        self.assertFalse(link.exists())
+        if self._try_symlink(link, self.home / "missing.md"):
+            self.assertIn("OUTPUT_EXISTS", self.cli("export", "handoff", "-o", str(link), code=2))
+            self.assertTrue(link.is_symlink())
+            self.assertFalse(link.exists())
         self.assertIn("INSPECTION_FAILED", self.cli("export", "handoff", "-o", "missing/out.md", code=2))
 
     def test_export_write_failure_leaves_no_partial_file(self):
@@ -238,11 +255,16 @@ class UserFlows(unittest.TestCase):
     def test_doctor_distinguishes_unsafe_and_missing_views(self):
         views = self.home / "TopicBoard"
         alias = self.home / "alias"
-        alias.symlink_to(views, target_is_directory=True)
-        self.assertIn("UNSAFE_DIRECTORY", self.cli("doctor", "--views-dir", str(alias), code=2))
-        views.chmod(0o755)
-        self.assertIn("UNSAFE_DIRECTORY", self.cli("doctor", code=2))
-        views.chmod(0o700)
+        if self._try_symlink(alias, views, target_is_directory=True):
+            self.assertIn("UNSAFE_DIRECTORY", self.cli("doctor", "--views-dir", str(alias), code=2))
+        if os.name == "nt":
+            file_views = self.home / "views-is-file"
+            file_views.write_text("not a dir", encoding="utf-8")
+            self.assertIn("UNSAFE_DIRECTORY", self.cli("doctor", "--views-dir", str(file_views), code=2))
+        else:
+            views.chmod(0o755)
+            self.assertIn("UNSAFE_DIRECTORY", self.cli("doctor", code=2))
+            views.chmod(0o700)
         row = json.loads(self.cli("doctor", "--views-dir", str(self.home / "missing")))
         self.assertTrue(row["ok"])
         self.assertIn("MISSING_VIEWS_DIR", row["warnings"])

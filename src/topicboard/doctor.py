@@ -23,7 +23,7 @@ def _unique(pairs: list) -> dict:
 def _entry(path: Path) -> dict:
     # Never start commands from application settings, or print their contents.
     check(path.is_file() and path.stat().st_size <= 4 * 1024 * 1024, "CONFIG_UNREADABLE")
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".toml":
         try:
             import tomllib
@@ -51,6 +51,10 @@ def _check_file(settings: Settings, client: str, path: Path) -> dict:
         check(isinstance(cmd, str) and os.path.isabs(cmd) and os.path.isfile(cmd)
               and os.access(cmd, os.X_OK), "CHECK_LAUNCHER")
         name = Path(cmd).name
+        if os.name == "nt":
+            name = name.lower()
+            if name.endswith(".exe"):
+                name = name[:-4]
         if name == "uvx" and args[:1] == ["topicboard-mcp"]:
             args = args[1:]
         elif (re.fullmatch(r"python(?:3(?:\.[0-9]+)?[td]?)?", name.lower())

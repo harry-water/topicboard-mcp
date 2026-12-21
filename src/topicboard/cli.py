@@ -61,7 +61,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         lang=args.lang,
         tz=args.tz,
     )
-    if not (settings.data_dir / "topics.sqlite3").exists() and settings.views_dir.exists():
+    if not (settings.data_dir / "topics.sqlite3").exists() and settings.views_dir.is_dir():
         # Allow initializing into an empty pre-created 0700 directory, reject non-empty foreign dirs
         check(not any(settings.views_dir.iterdir()), "VIEWS_OCCUPIED", path=str(settings.views_dir))
 
@@ -302,7 +302,8 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
 def cmd_snippet(args: argparse.Namespace) -> int:
     check_client_name(args.client)
-    sibling = Path(sys.argv[0]).resolve().parent / "topicboard-mcp"
+    sibling_name = "topicboard-mcp.exe" if os.name == "nt" else "topicboard-mcp"
+    sibling = Path(sys.argv[0]).resolve().parent / sibling_name
     exe = str(sibling) if sibling.is_file() and os.access(sibling, os.X_OK) else shutil.which("topicboard-mcp")
     env: Dict[str, str] = {}
     if args.uvx:
@@ -390,18 +391,23 @@ def cmd_inspect(args: argparse.Namespace) -> int:
             inside = managed.exists() and any(parent.samefile(managed) for parent in dest.parents)
             check(dest != managed and not inside, "UNSAFE_OUTPUT",
                   hint="Choose a new file outside the data and managed views directories.")
+        tmp_path: Optional[str] = None
         try:
             # Publish only a complete file. A hard link cannot replace an existing name.
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dest.parent) as stream:
+            fd, tmp_path = tempfile.mkstemp(prefix=".export-", dir=dest.parent)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())
-                os.link(stream.name, dest)
+            os.link(tmp_path, dest)
         except FileExistsError:
             raise Problem("OUTPUT_EXISTS", hint="Choose a new file. Exports never replace existing files.") from None
         except OSError as exc:
             raise Problem("EXPORT_FAILED", reason=type(exc).__name__,
                           hint="Check free space, write permission and hard-link support, or omit -o for stdout.") from exc
+        finally:
+            if tmp_path is not None and os.path.lexists(tmp_path):
+                os.unlink(tmp_path)
     else:
         sys.stdout.write(text)
     return 0
@@ -540,6 +546,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> None:
+    if os.name == "nt":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
     os.umask(0o077)
     parser = build_parser()
     args = parser.parse_args(argv)

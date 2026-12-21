@@ -89,7 +89,7 @@ If TopicBoard helped you pick up a real task, a star helps others find it. [Got 
 
 ## Connect your apps
 
-TopicBoard runs on macOS and Linux with Python 3.9+ and the standard library. Each app starts its own stdio MCP process. There’s no extra account, background daemon or network port to manage. You can also read progress in the generated Markdown files.
+TopicBoard runs on macOS, Linux, and Windows with Python 3.9+ and the standard library. Each app starts its own stdio MCP process. There’s no extra account, background daemon or network port to manage. You can also read progress in the generated Markdown files.
 
 ### Install once
 

@@ -29,6 +29,7 @@ from topicboard.policy import (
     Problem,
     check,
     check_client_name,
+    is_private_stat,
     private_dir,
     validate,
 )
@@ -406,8 +407,7 @@ class Store:
                 st = sidecar.stat()
                 check(
                     sidecar.is_file()
-                    and st.st_uid == os.getuid()
-                    and not (st.st_mode & 0o077)
+                    and is_private_stat(st)
                     and st.st_nlink == 1,
                     "UNSAFE_FILE",
                     path=str(sidecar),
@@ -844,6 +844,7 @@ class Store:
                 if os.path.lexists(orphan):
                     os.unlink(orphan)
         dest = Path(raw_path).with_suffix(".sqlite3")
-        os.chmod(raw_path, 0o400)
+        if os.name != "nt":
+            os.chmod(raw_path, 0o400)
         os.rename(raw_path, dest)
         return dest
