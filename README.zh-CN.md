@@ -1,4 +1,16 @@
-# TopicBoard · 换个 AI，接着上次查到的地方做
+# TopicBoard
+
+**继续使用你喜欢的 AI 工具，让它们协同工作。**
+
+给常用的 AI 客户端各接一次 TopicBoard，之后照常在原来的对话框里工作。在 Codex 里存下测试结果，换到 Claude Code 或 Antigravity，说一句“读一下这个主题，接着查”就能取回进度。
+
+[接入常用工具](#接入你常用的-ai-工具) · [在两个窗口里试一次](#用两个窗口试一次) · [免配置看效果](#无需安装-ai-应用试跑模拟接力) · [English](https://github.com/harry-water/topicboard-mcp#readme)
+
+[![三个独立的原生窗口里，Antigravity 起草英文 FAQ，Codex 翻译成中文，WorkBuddy 核对两版。](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-native-apps.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)
+
+**[三个原生窗口，33 秒实拍 ↗](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)**　Antigravity 起草英文 FAQ → Codex 翻译 → WorkBuddy 逐条核对。[跟着视频试一次](#跟着视频试一次)
+
+TopicBoard 是同一台电脑上的本地 MCP 服务。只有你让工具写入主题的内容会共享，各自的聊天记录留在原应用。你决定什么时候换工具、让谁接手。
 
 [![CI](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/harry-water/topicboard-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/topicboard-mcp)](https://pypi.org/project/topicboard-mcp/)
@@ -6,22 +18,43 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/harry-water/topicboard-mcp/blob/main/LICENSE)
 [![TopicBoard on Glama](https://glama.ai/mcp/servers/harry-water/topicboard-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harry-water/topicboard-mcp)
 
-[English](https://github.com/harry-water/topicboard-mcp#readme) | [简体中文](https://github.com/harry-water/topicboard-mcp/blob/main/README.zh-CN.md)
+<details>
+<summary>关于这段实拍 · TopicBoard 0.1.2</summary>
 
-Codex 刚排除了一个可能的原因。换到 Claude Code 或 Antigravity 时，让它读同一个主题，就能看到失败的命令、已排除的方向和下一步。
+三次操作都在同一台 Mac 上分别发起。Antigravity 写入英文原稿（v2），Codex 保存中文译文（v3），WorkBuddy 复核五个要点（v4）。这里的版本号都属于同一个主题 `native-apps`。
 
-**如果交接后又有了新结果呢？** 两个窗口都读过 v2。一个先写入 v3，另一个还拿着 v2 提交。TopicBoard 会拒绝这次过期写入，让接手方先看变化。
+画面来自三个独立的原生窗口。Codex 这一步通过官方 `app-server` 执行，完成后在 Codex 桌面客户端打开真实会话录制。剪辑时裁切了画面，略去了等待时间，片头和片尾将三个窗口并排展示。
 
-[试跑演示](#无需安装-ai-应用试跑模拟接力) · [接入两个工具](#接入你常用的-ai-工具) · [原生客户端实拍](#三个客户端接力写作) · [盲评用法](#多模型独立盲测)
+</details>
+
+## 用两个窗口试一次
+
+[首次接入](#接入你常用的-ai-工具)时用 `--with-example` 创建示例主题。接下来不用再开终端。选两个已接入的客户端，分别打开新对话，第二个窗口只发第二句话。
+
+**窗口 A · 比如 Codex**
+
+> 给“满 50 美元包邮，刚好 50 美元却收了运费”起一个英文测试名。读一下 TopicBoard 的 `welcome-topic`，把测试名和这个模拟现象存成一条进度。告诉我保存的测试名和版本。不要改文件。
+
+**窗口 B · 比如 Claude Code 或 Antigravity**
+
+> 读取 TopicBoard 的 `welcome-topic`，原样告诉我刚保存的测试名、出现的现象和记录版本。你会先检查哪个条件？只读，不改文件。
+
+**怎么知道接通了？** B 没收到 A 的聊天记录，却能说出相同的测试名、金额和记录版本。也可以让 A 换个测试名再试。若 B 找不到记录，先核对两端的[配置和主题成员](#检查接入)。
+
+[拿自己的测试试一次](#接手真实测试) · [复现三端接力](#跟着视频试一次) · [设置独立盲评](#多模型独立盲测)
+
+## 交接看最新进展，盲评看独立意见
 
 | 旧稿写回时会怎样？ | 两位评审如何各自作答？ |
 | :--- | :--- |
 | [![同一份旧稿，直接保存会覆盖新记录，TopicBoard 会拒绝旧版本提交。](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-handoff.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-handoff.mp4) | [![两位评审先各自提交，揭晓后再对照两条发现。](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-blind.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-blind.mp4) |
-| [下载交接对比 MP4](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-handoff.mp4) | [下载独立盲评 MP4](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-blind.mp4) |
+| [Markdown 交接对比 · 35 秒](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-handoff.mp4) | [独立盲评 · 35 秒](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.3/topicboard-blind.mp4) |
 
-两段短片用同一段运费代码，重放 0.1.3 的真实 MCP 和命令行结果。客户端请求、评审意见和揭晓步骤由[演示脚本](https://github.com/harry-water/topicboard-mcp/blob/main/docs/demos/replay.py)预设。交接演示直接覆盖保存 Markdown 文件，未启用编辑器冲突检测或 Git 合并。盲评演示仅验证 MCP 可见范围。
+**交接。** 两个窗口都读到 v2。A 发现新问题，先提交了 v3。B 拿旧稿写回时，TopicBoard 拒绝过期更新。B 可以只补读漏掉的那一条。对照组直接覆盖保存 `HANDOFF.md`，未启用编辑器冲突检查或 Git 合并。
 
-**本机运行** · macOS / Linux · Python 3.9+ 标准库 · SQLite · 无需额外账号。你决定何时切换工具、分享哪些记录。聊天历史各自保留，源文件仍在工作区。
+**盲评。** 一位评审核对包邮门槛，另一位检查优惠券。揭晓前，双方通过 MCP 都看不到对方的意见。你在终端揭晓后，再一起比较。能直接读取本机数据库的程序仍可访问记录。
+
+两段短片用 0.1.3 的真实 MCP 和命令行结果制作。[复现脚本](https://github.com/harry-water/topicboard-mcp/blob/main/docs/demos/replay.py)预设了客户端请求、评语和揭晓步骤。
 
 ## 无需安装 AI 应用，试跑模拟接力
 
@@ -53,15 +86,6 @@ python3 docs/demos/replay.py
 
 如果 TopicBoard 帮你顺利交接了一次任务，欢迎给项目点个 Star。[遇到问题](https://github.com/harry-water/topicboard-mcp/issues)时，告诉我们使用了哪两个客户端、卡在哪一步即可。请勿附上私人对话或令牌。
 
-## 什么时候用共享文件就够了？
-
-| 想做的事 | 可以怎么选 |
-| --- | --- |
-| 给下一个工具留几句话 | 如果每次只有一方改动，一份 Markdown 文件就够了。 |
-| 两个工具同时更新一项任务 | TopicBoard 会检查主题版本。后写入的工具可以先读新增内容，再决定怎么改。 |
-| 让两个工具独立审稿 | 用 TopicBoard 的盲评模式。通过 MCP 读取时，双方看不到彼此的意见，直到你在终端揭晓。 |
-| 自动唤起下一个工具，或让多台电脑协作 | 可以考虑工作流引擎或联网协作服务。使用 TopicBoard 时，每一轮都由你在同一台电脑上发起。 |
-
 ## 接入你常用的 AI 工具
 
 支持 macOS 和 Linux，运行时只用 Python 3.9+ 标准库。每个客户端各自启动一个 stdio MCP 进程。无需为 TopicBoard 注册账号、部署常驻服务或开放网络端口。也可以直接查看自动生成的只读 Markdown 进度记录。
@@ -69,6 +93,9 @@ python3 docs/demos/replay.py
 ### 安装和初始化
 
 用 `uv tool install topicboard-mcp` 或 `pipx install topicboard-mcp` 安装，确保命令所在目录已加入 PATH。已有工作台请先执行 `topicboard backup`，再用 `uv tool upgrade topicboard-mcp` 或 `pipx upgrade topicboard-mcp` 升级。等手上任务结束再重连各客户端。0.1.1 和 0.1.2 的数据库格式保持不变。
+
+<details>
+<summary>使用 pip 和虚拟环境</summary>
 
 也可用 Python 自带的虚拟环境和 pip 安装。
 
@@ -79,6 +106,8 @@ python -m pip install topicboard-mcp
 ```
 
 保留这个虚拟环境。每次新开终端使用命令行时，先执行上面的第二行。升级前先备份，再在同一环境运行 `python -m pip install --upgrade topicboard-mcp`。
+
+</details>
 
 以 Codex 和 Claude Code 为例，每个客户端使用一个不同的小写名称。第一个名称是示例主题的负责人。
 
@@ -105,11 +134,20 @@ topicboard snippet --client workbuddy --format json --no-render
 
 把生成的配置分别放到对应客户端的 MCP 设置里。Claude Code 用 `--format claude`，Cursor 用 `--format json`。配置会带上实际的数据目录和视图目录。若使用自定义目录，生成配置时也要使用相同的环境变量或显式路径。不同工作台请各用独立的视图目录。
 
+让各端分别调用 `topic_list`。都能看到 `welcome-topic` 后，[回到两个窗口试一次](#用两个窗口试一次)。若一端看不到，先核对名称和路径。重新初始化会保留原主题成员。如需更换成员，另建主题并把两句话里的主题名一起换掉。
+
+<details>
+<summary>自定义目录和只读视图</summary>
+
 - 数据库、配置和备份默认位于 `~/.local/share/topicboard`，可用 `TOPICBOARD_DATA_DIR` 或 `--data-dir` 指定。Markdown 默认位于 `~/TopicBoard`，可用 `TOPICBOARD_VIEWS_DIR` 或 `--views-dir` 指定。
 - 客户端可以写数据库、没有视图目录写权限时，使用 `--no-render`，由有权限的客户端补刷视图。
-- 让各端分别调用 `topic_list`，都应看到 `welcome-topic`。再次初始化不会更改原主题成员。如果有一端看不到，先核对名称和路径，再用正确的成员名单新建主题。
+
+</details>
 
 ### 检查接入
+
+<details>
+<summary>连不上时，检查路径和客户端名称</summary>
 
 `topicboard doctor` 检查数据库完整性，列出默认客户端，提示 Markdown 索引缺失或有待刷新记录。加 `--topic welcome-topic` 可查看实际成员。诊断不会启动客户端。
 
@@ -118,7 +156,12 @@ topicboard snippet --client workbuddy --format json --no-render
 - 工具比对 `snippet` 生成的 `topicboard` 条目，包括客户端名、启动程序和数据及视图的绝对路径。JSON 适用所有支持版本，检查 TOML 需 Python 3.11 及以上。自定义启动脚本或改名的连接需要手动核对。Python 3.9 和 3.10 检查 TOML 时会标明 `unsupported`。检查失败或不支持时退出码为 2。视图目录权限过宽或目录为符号链接会导致检查失败，缺失或待刷新只提示警告。
 - `live_connection: not_tested` 表示仍需在各客户端里用 `topic_list` 和 `topic_read` 验证实际连接。
 
+</details>
+
 ### 只用 uvx 临时运行
+
+<details>
+<summary>查看 uvx、源码和目录接入说明</summary>
 
 也可以只走下面这条路径。先初始化，再用 `--uvx` 为各端生成配置，以免引用临时缓存。最后一行是 MCP 客户端通过标准输入输出启动服务时使用的命令。
 
@@ -130,9 +173,20 @@ uvx topicboard-mcp --client codex
 
 从源码运行时，在仓库目录把前面安装版示例里的 `topicboard` 换成 `PYTHONPATH="$PWD/src" python3 -m topicboard`。从 MCP 目录接入也要填写 `--client`。尚未建库时可以发现工具，实际调用会提示 `NOT_INITIALIZED`。请先核实目录，再决定是否新建。
 
-## 用两个窗口试一次
+</details>
 
-按上面的步骤接入 Codex 和 Claude Code。让两个工具打开同一份项目，并通过 `topic_list` 确认都能看到 `welcome-topic`。在终端创建一项独立任务。
+## 什么时候用共享文件就够了？
+
+| 想做的事 | 可以怎么选 |
+| --- | --- |
+| 给下一个工具留几句话 | 如果每次只有一方改动，一份 Markdown 文件就够了。 |
+| 两个工具同时更新一项任务 | TopicBoard 会检查主题版本。后写入的工具可以先读新增内容，再决定怎么改。 |
+| 让两个工具独立审稿 | 用 TopicBoard 的盲评模式。通过 MCP 读取时，双方看不到彼此的意见，直到你在终端揭晓。 |
+| 自动唤起下一个工具，或让多台电脑协作 | 可以考虑工作流引擎或联网协作服务。使用 TopicBoard 时，每一轮都由你在同一台电脑上发起。 |
+
+## 接手真实测试
+
+以 Codex 和 Claude Code 为例。让两个工具打开同一份项目，并通过 `topic_list` 确认都能看到 `welcome-topic`。在终端创建一项独立任务。
 
 ```sh
 topicboard create first-fix --mode relay --title "Check one failing test" \
@@ -147,24 +201,9 @@ topicboard create first-fix --mode relay --title "Check one failing test" \
 
 ## 三个客户端接力写作
 
-在 Antigravity 里写到一半，让它把草稿存到一个主题。打开 Codex，告诉它读哪个主题、接着做什么。**不用复制聊天记录，也不用从头再讲一遍。**
+[回看三端实拍](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)，或按下面的顺序操作。
 
-[![三个独立的原生窗口里，Antigravity 起草英文 FAQ，Codex 翻译成中文，WorkBuddy 核对两版。](https://raw.githubusercontent.com/harry-water/topicboard-mcp/main/docs/media/topicboard-native-apps.gif)](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)
-
-**[下载 33 秒演示视频（1080p MP4）](https://github.com/harry-water/topicboard-mcp/releases/download/v0.1.2/topicboard-native-apps.mp4)** · [接入方法](#接入你常用的-ai-工具) · [跟着视频试一次](#跟着视频试一次) · 录制版本 0.1.2
-
-**工具之间共享什么？** 只有写入主题的内容。TopicBoard 把这些工作记录单独保存在同一台电脑的 SQLite 数据库里，不会自动同步各家的聊天记录。什么时候换工具、让谁接着做，都由你决定。
-
-<details>
-<summary>这段演示是怎么拍的</summary>
-
-三次操作都在同一台 Mac 上分别发起。Antigravity 写入英文原稿（v2），Codex 保存中文译文（v3），WorkBuddy 复核五个要点（v4）。这里的版本号都属于同一个主题 `native-apps`。
-
-画面来自三个独立的原生窗口。Codex 这一步通过官方 `app-server` 执行，完成后在 Codex 桌面客户端打开真实会话录制。剪辑时裁切了画面，略去了等待时间，片头和片尾将三个窗口并排展示。
-
-</details>
-
-## 跟着视频试一次
+### 跟着视频试一次
 
 三个客户端接好后，在终端创建一次主题。
 
@@ -198,6 +237,34 @@ topicboard export native-apps -o native-apps.md
 
 `export` 将同一时刻的状态和完整共享流水合并为一个 Markdown 文件，即使视图尚未刷新也能读到已提交记录。省略 `-o` 则输出到终端。请在数据和视图目录以外选择新文件，所在文件系统需支持硬链接。写完后才会生成目标文件，已有文件不会覆盖。分享前请检查内容。两项功能都排除私有、受限和未揭晓的盲评主题。
 
+## 多模型独立盲测
+
+```bash
+# 1. 创建盲测主题
+topicboard create db-bakeoff \
+  --title "本地存储选型盲测" \
+  --goal "各端独立评估 SQLite WAL 与 DuckDB 方案，揭晓后横向对比。" \
+  --scope "仅作技术评估，揭晓前各端严禁互看。" \
+  --mode blind \
+  --template research \
+  --owner claude \
+  --members claude,codex,antigravity
+
+# 2. 先由负责人通过 topic_checkpoint 发公共题面（kind="brief", subject="brief"）。
+#    题面发出前，其他端写入会被拒并返回 BRIEF_REQUIRED。
+#    发出后各端独立提交方案（自动写入各自隔离分支，Markdown 视图不暴露未揭晓内容）。
+
+# 3. 确认各端分支版本号
+topicboard show db-bakeoff
+
+# 4. 人类在终端执行原子揭晓（先校验条件与版本，自动生成校验通过的只读备份，再统一揭晓）
+topicboard reveal db-bakeoff --approval-ref "human-review-ok" --confirm-current
+# 或使用严格版本 CAS 揭晓：
+topicboard reveal db-bakeoff --approval-ref "human-review-ok" --versions '{"antigravity":3,"claude":3,"codex":3}'
+```
+
+---
+
 ## 需要明确分工时，可以这样做
 
 由人在终端创建主题。
@@ -226,34 +293,6 @@ topicboard create release-review --mode relay --title "版本复核" \
 - **冲突**　各端可更新自己的实测结论。系统会保留其他来源的最新结论，继续核对负责人登记的决定和裁决。出现分歧时暂停结案，待负责人登记裁决。新一轮实验使用新事项名。默认逐字比较摘要，对 `p99 is 18ms` 与 `p99 = 18 ms` 等简单时长表述做有限归一化。系统无法自动理解任意自然语言或验证证据真假。
 - **回执**　建题或揭晓返回 `committed: true` 且 `projection: pending` 说明已经提交。若执行的是揭晓，成员此时已能看到答案。请用 `topicboard show` 核对，修复视图访问后在同一工作台执行 `topicboard render`，不要重复操作。
 - **可见范围**　`shared` 和 `public` 在 MCP 内限成员访问。即使只有部分成员参加，生成的 Markdown 也在公共视图目录，具备目录读取权限的程序都能看到。`restricted` 和 `private` 为冻结主题，仅本机 CLI 可见。揭晓前盲测答案不写入共享视图。
-
-## 多模型独立盲测
-
-```bash
-# 1. 创建盲测主题
-topicboard create db-bakeoff \
-  --title "本地存储选型盲测" \
-  --goal "各端独立评估 SQLite WAL 与 DuckDB 方案，揭晓后横向对比。" \
-  --scope "仅作技术评估，揭晓前各端严禁互看。" \
-  --mode blind \
-  --template research \
-  --owner claude \
-  --members claude,codex,antigravity
-
-# 2. 先由负责人通过 topic_checkpoint 发公共题面（kind="brief", subject="brief"）。
-#    题面发出前，其他端写入会被拒并返回 BRIEF_REQUIRED。
-#    发出后各端独立提交方案（自动写入各自隔离分支，Markdown 视图不暴露未揭晓内容）。
-
-# 3. 确认各端分支版本号
-topicboard show db-bakeoff
-
-# 4. 人类在终端执行原子揭晓（先校验条件与版本，自动生成校验通过的只读备份，再统一揭晓）
-topicboard reveal db-bakeoff --approval-ref "human-review-ok" --confirm-current
-# 或使用严格版本 CAS 揭晓：
-topicboard reveal db-bakeoff --approval-ref "human-review-ok" --versions '{"antigravity":3,"claude":3,"codex":3}'
-```
-
----
 
 ## 信任边界
 
