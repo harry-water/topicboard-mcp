@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: "Use Apple silicon runners for the three macOS jobs"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,12 +46,12 @@ jobs:
             python-version: "3.12"
           - os: ubuntu-latest
             python-version: "3.13"
-          # Exercise both Apple silicon and Intel runners.
-          - os: macos-latest
+          # Keep the Python matrix identical when choosing a Mac architecture.
+          - os: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
             python-version: "3.9"
-          - os: macos-26-intel
+          - os: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
             python-version: "3.12"
-          - os: macos-latest
+          - os: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
             python-version: "3.13"
 
     steps:
