@@ -29,9 +29,18 @@ from topicboard.policy import (
     check,
     check_client_name,
 )
+from topicboard.scope import Scope, add_scope_args
 from topicboard.storage import (
     Store, authorize, compute_state, fetch_events, handoff, is_blind, topic_info, verify_integrity,
 )
+
+# Client names are stable board identities, independent of the app display name.
+WINDOWS_APPS = {
+    "qwenwork": {"name": "千问办公", "format": "json", "tested": "2.8.0"},
+    "doubao": {"name": "豆包工作", "format": "fields", "tested": "2.42.5"},
+    "workbuddy": {"name": "WorkBuddy", "format": "json", "tested": "5.13.2",
+                  "requires_topic": True, "default_access": "read"},
+}
 
 
 def _emit(payload: Dict[str, Any]) -> None:
@@ -300,9 +309,18 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_clients(args: argparse.Namespace) -> int:
+    _emit({"windows": WINDOWS_APPS, "transport": "stdio", "local": True})
+    return 0
+
+
 def cmd_snippet(args: argparse.Namespace) -> int:
+    if args.app:
+        args.client = args.app
+        args.format = args.format or WINDOWS_APPS[args.app]["format"]
     check_client_name(args.client)
-    sibling = Path(sys.argv[0]).resolve().parent / "topicboard-mcp"
+    launcher_name = "topicboard-mcp.exe" if os.name == "nt" else "topicboard-mcp"
+    sibling = Path(sys.argv[0]).resolve().parent / launcher_name
     exe = str(sibling) if sibling.is_file() and os.access(sibling, os.X_OK) else shutil.which("topicboard-mcp")
     env: Dict[str, str] = {}
     if args.uvx:
@@ -318,6 +336,11 @@ def cmd_snippet(args: argparse.Namespace) -> int:
         mcp_args = ["-m", "topicboard", "mcp", "--client", args.client]
         src_root = str(Path(__file__).resolve().parents[1])
         env["PYTHONPATH"] = src_root
+    scope = Scope.from_args(args)
+    if scope:
+        mcp_args += ["--topic", scope.topic, "--access", scope.access]
+        if args.receipts:
+            mcp_args.append("--receipts")
     if args.no_render:
         mcp_args.append("--no-render")
     # Desktop clients often inherit a different environment from the shell.
@@ -330,7 +353,17 @@ def cmd_snippet(args: argparse.Namespace) -> int:
     if args.tz:
         mcp_args += ["--tz", settings.tz]
 
-    if args.format == "toml":
+    if args.format == "fields":
+        # The UI takes individual arguments. A shell command would lose spaces.
+        values = ["topicboard", "STDIO", cmd, *mcp_args, *env.values()]
+        check(all(not any(c in value for c in "\r\n") for value in values), "BAD_CONFIG")
+        print("name = topicboard\ntransport = STDIO")
+        print(f"command = {cmd}")
+        for index, value in enumerate(mcp_args, 1):
+            print(f"arg[{index}] = {value}")
+        for key, value in env.items():
+            print(f"env[{key}] = {value}")
+    elif args.format == "toml":
         lines = ["[mcp_servers.topicboard]", f"command = {json.dumps(cmd)}", f"args = {json.dumps(mcp_args)}"]
         if env:
             lines.append("[mcp_servers.topicboard.env]")
@@ -342,7 +375,11 @@ def cmd_snippet(args: argparse.Namespace) -> int:
         for k, v in env.items():
             parts += ["-e", f"{k}={v}"]
         parts += ["--", cmd, *mcp_args]
-        print(" ".join(shlex.quote(p) for p in parts))
+        if os.name == "nt":
+            print("claude mcp add topicboard " + " ".join(
+                "'" + p.replace("'", "''") + "'" for p in parts[4:]))
+        else:
+            print(" ".join(shlex.quote(p) for p in parts))
     else:
         entry: Dict[str, Any] = {"command": cmd, "args": mcp_args}
         if env:
@@ -361,6 +398,14 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     )
     db = Store(settings.data_dir, settings.views_dir, lang=settings.lang, tz=settings.tz)
     try:
+        if args.command == "wake":
+            from topicboard.wake import wake
+            print(json.dumps(wake(db, args)), flush=True)
+            return 0
+        if args.command == "wait":
+            from topicboard.events import receive
+            print(json.dumps(receive(db, args)), flush=True)
+            return 0
         if args.command == "doctor":
             report = diagnose(db, settings, args.topic_id, args.config, args.local)
             _emit(report)
@@ -384,6 +429,11 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         db.close()
     if args.output:
         path = Path(args.output)
+        if os.name == "nt":
+            from .winfiles import local_path
+            local_path(path.parent)
+            check(":" not in path.name and not path.name.endswith((".", " ")),
+                  "UNSAFE_OUTPUT")
         dest = path.parent.resolve(strict=True) / path.name
         # Compare directory identities, including aliases on case-insensitive volumes.
         for managed in (settings.data_dir, settings.views_dir):
@@ -392,11 +442,22 @@ def cmd_inspect(args: argparse.Namespace) -> int:
                   hint="Choose a new file outside the data and managed views directories.")
         try:
             # Publish only a complete file. A hard link cannot replace an existing name.
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dest.parent) as stream:
-                stream.write(text)
-                stream.flush()
-                os.fsync(stream.fileno())
-                os.link(stream.name, dest)
+            fd, temp_name = tempfile.mkstemp(dir=dest.parent)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    if os.name == "nt":
+                        from .winfiles import secure_export
+                        secure_export(Path(temp_name))
+                    stream.write(text)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if os.name == "nt":
+                    os.rename(temp_name, dest)  # Exclusive on Windows.
+                else:
+                    os.link(temp_name, dest)
+            finally:
+                if os.path.lexists(temp_name):
+                    os.unlink(temp_name)
         except FileExistsError:
             raise Problem("OUTPUT_EXISTS", hint="Choose a new file. Exports never replace existing files.") from None
         except OSError as exc:
@@ -418,7 +479,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser("init", help="Initialize local SQLite authority, config.json, and Markdown views.")
     _add_common_args(p_init)
-    p_init.add_argument(
+    profiles = sub.add_parser("clients", help="List tested Windows apps and their native configuration formats.")
+    profiles.set_defaults(func=cmd_clients)
+    group = p_init.add_mutually_exclusive_group()
+    group.add_argument("--windows-apps", dest="clients", action="store_const", const="qwenwork,doubao",
+                       help="Set default clients to QwenWork and Doubao Work for a new Windows trial.")
+    group.add_argument(
         "--clients",
         help="Comma-separated default client names (default: claude,codex,cursor,antigravity)",
     )
@@ -501,6 +567,31 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--output", "-o", help="New file only. Default is standard output.")
     export.set_defaults(func=cmd_inspect)
 
+    for verb in ("wait", "wake"):
+        label = "Wait for one matching Windows event." if verb == "wait" else "Deliver one verified Windows event with a durable receipt."
+        watch = sub.add_parser(verb, help=label, allow_abbrev=False)
+        _add_common_args(watch)
+        watch.add_argument("topic_id")
+        watch.add_argument("--after", required=True, type=int, help="Exact version before the new checkpoint")
+        watch.add_argument("--from", dest="source", required=True)
+        watch.add_argument("--to", required=True)
+        watch.add_argument("--subject", required=True)
+        watch.add_argument("--kind", choices=["progress", "verified"], required=True)
+        watch.add_argument("--request-id", required=True)
+        watch.add_argument("--timeout", type=int, default=120, help="Maximum wait in seconds (1-600)")
+        if verb == "wait":
+            watch.add_argument("--check", action="store_true", help="Verify the expected head without waiting")
+        else:
+            how = watch.add_mutually_exclusive_group()
+            how.add_argument("--status", action="store_true", help="Inspect the receipt without delivering")
+            how.add_argument("--resume", dest="check", action="store_true",
+                             help="Deliver an unclaimed event already at the expected head")
+            watch.add_argument("--action", choices=("signal", "flash", "draft"), default="signal",
+                               help="Signal on stdout, flash an existing window, or request a WorkBuddy draft")
+            watch.add_argument("--workspace", help="Trusted local WorkBuddy folder (draft requires --resume)")
+            watch.add_argument("--empty-draft", action="store_true", help="I verified the WorkBuddy input is empty")
+        watch.set_defaults(func=cmd_inspect)
+
     p_render = sub.add_parser("render", help="Force re-render all read-only Markdown views.")
     _add_common_args(p_render)
     p_render.set_defaults(func=cmd_render)
@@ -516,6 +607,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_args(p_mcp)
     p_mcp.add_argument("--client", required=True, help="Client identifier")
     p_mcp.add_argument("--no-render", action="store_true", help="Do not write Markdown views from this client")
+    add_scope_args(p_mcp)
     p_mcp.set_defaults(func=cmd_mcp)
 
     p_snippet = sub.add_parser(
@@ -523,17 +615,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Print ready-to-paste MCP client config using absolute paths (avoids GUI PATH issues).",
     )
     _add_common_args(p_snippet)
-    p_snippet.add_argument("--client", required=True, help="Client identifier (e.g. claude, codex, cursor, antigravity)")
+    identity = p_snippet.add_mutually_exclusive_group(required=True)
+    identity.add_argument("--client", help="Client identifier (e.g. claude, codex, cursor, antigravity)")
+    identity.add_argument("--app", choices=tuple(WINDOWS_APPS),
+                          help="Use a tested Windows client name and its preferred configuration format.")
     p_snippet.add_argument(
         "--format",
-        choices=["json", "toml", "claude"],
-        default="json",
-        help="Output format: json (Cursor/Antigravity/Claude Desktop), toml (Codex CLI), or claude (`claude mcp add`)",
+        choices=["json", "toml", "claude", "fields"],
+        help="Output format: json (default for --client), fields (one argument per row), toml, or claude",
     )
     p_snippet.add_argument("--no-render", action="store_true", help="Include --no-render for sandboxed clients")
     p_snippet.add_argument(
         "--uvx", action="store_true", help="Use the uvx launcher instead of a cached executable"
     )
+    add_scope_args(p_snippet)
     p_snippet.set_defaults(func=cmd_snippet)
 
     return parser
@@ -541,6 +636,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> None:
     os.umask(0o077)
+    if os.name == "nt":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

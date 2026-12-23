@@ -3,7 +3,7 @@
   "name": "io.github.harry-water/topicboard-mcp",
   "title": "TopicBoard",
   "description": "Zero-dependency local SQLite MCP topic board with CAS locking and blind eval for multi-agent work.",
-  "version": "0.1.3",
+  "version": "0.1.4rc4",
   "websiteUrl": "https://github.com/harry-water/topicboard-mcp",
   "repository": {
     "url": "https://github.com/harry-water/topicboard-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "topicboard-mcp",
-      "version": "0.1.3",
+      "version": "0.1.4rc4",
       "transport": {
         "type": "stdio"
       },

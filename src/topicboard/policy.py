@@ -223,6 +223,9 @@ def validate(tool: str, args: Any) -> None:
 
 def private_dir(path: Path, create: bool = True) -> Path:
     """Ensure a directory is real (not a symlink), owned by current user, and mode 0700."""
+    if os.name == "nt":
+        from .winfiles import private_dir as windows_directory
+        return windows_directory(path, create)
     check(path.is_absolute(), "UNSAFE_DIRECTORY", path=str(path), hint="Path must be absolute.")
     check(not path.is_symlink(), "UNSAFE_DIRECTORY", path=str(path), hint="Directory must not be a symlink.")
     if create:

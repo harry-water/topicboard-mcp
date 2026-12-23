@@ -51,6 +51,8 @@ def _check_file(settings: Settings, client: str, path: Path) -> dict:
         check(isinstance(cmd, str) and os.path.isabs(cmd) and os.path.isfile(cmd)
               and os.access(cmd, os.X_OK), "CHECK_LAUNCHER")
         name = Path(cmd).name
+        if os.name == "nt":
+            name = name.lower().removesuffix(".exe")
         if name == "uvx" and args[:1] == ["topicboard-mcp"]:
             args = args[1:]
         elif (re.fullmatch(r"python(?:3(?:\.[0-9]+)?[td]?)?", name.lower())
@@ -63,9 +65,10 @@ def _check_file(settings: Settings, client: str, path: Path) -> dict:
         opts = {}
         it = iter(args)
         for flag in it:
-            check(flag in ("--data-dir", "--views-dir", "--client", "--lang", "--tz", "--no-render")
+            check(flag in ("--data-dir", "--views-dir", "--client", "--lang", "--tz", "--no-render",
+                           "--topic", "--access", "--receipts")
                   and flag not in opts, "BAD_ARGS")
-            value = "yes" if flag == "--no-render" else next(it, "")
+            value = "yes" if flag in ("--no-render", "--receipts") else next(it, "")
             check(bool(value) and not value.startswith("--"), "BAD_ARGS")
             opts[flag] = value
         check(opts.get("--lang", "en") in ("zh", "en") and opts.get("--tz", "utc") in ("local", "utc"),
@@ -77,7 +80,16 @@ def _check_file(settings: Settings, client: str, path: Path) -> dict:
         ):
             raw = opts.get(flag, "")
             check(os.path.isabs(raw) and Path(raw).resolve() == expected, error)
-        return {"ok": True, "client": client, "no_render": "--no-render" in opts}
+        from .scope import Scope
+        check("--topic" in opts or not ("--access" in opts or "--receipts" in opts), "SCOPE_REQUIRED")
+        info = {"ok": True, "client": client, "no_render": "--no-render" in opts}
+        if "--topic" in opts:
+            scope = Scope(opts["--topic"], opts.get("--access", "read"))
+            info.update(scope=scope.topic, access=scope.access, receipts="--receipts" in opts,
+                        no_render=info["no_render"] or scope.access == "read")
+        elif client == "workbuddy":
+            info.update(access="unrestricted", warning="UNSCOPED_WORKBUDDY")
+        return info
     except (Problem, ValueError, OSError, RuntimeError, RecursionError) as exc:
         code = exc.body["error"] if isinstance(exc, Problem) else "CONFIG_UNREADABLE"
         hint = ("Use Python 3.11+ to check TOML." if code == "TOML_NEEDS_PYTHON_311" else
@@ -128,6 +140,8 @@ def diagnose(db: Store, settings: Settings, topic_id: Optional[str], configs: li
     checks = []
     for client, path in paths.items():
         row = _check_file(settings, client, path)
+        if row["ok"] and topic_id and row.get("scope", topic_id) != topic_id:
+            row.update(ok=False, error="TOPIC_MISMATCH")
         row["in_defaults"] = client in settings.clients
         if members is not None:
             row["member"] = client in members

@@ -63,6 +63,9 @@ def connect(stack, command, env, label, *flags):
 def main():
     with tempfile.TemporaryDirectory(prefix="topicboard-relay-") as tmp, ExitStack() as stack:
         env = dict(HOME=tmp, PATH=os.environ.get("PATH", os.defpath), PYTHONUTF8="1")
+        if os.name == "nt":
+            env.update(USERPROFILE=tmp, SYSTEMROOT=os.environ["SYSTEMROOT"], TMP=tmp, TEMP=tmp,
+                       LOCALAPPDATA=str(Path(tmp) / "AppData/Local"))
         if "--installed" in sys.argv:
             cli = [shutil.which("topicboard")]
             mcp = [shutil.which("topicboard-mcp")]
@@ -79,7 +82,8 @@ def main():
         # These labels model three clients. No AI app, login or network is used.
         a = connect(stack, mcp, env, "codex")
         require(a("list").get("error") == "NOT_INITIALIZED", "Expected an empty HOME")
-        require(not (Path(tmp) / ".local/share/topicboard").exists(), "Unexpected auto-init")
+        default = "AppData/Local/TopicBoard/data" if os.name == "nt" else ".local/share/topicboard"
+        require(not (Path(tmp) / default).exists(), "Unexpected auto-init")
         members = "codex,antigravity,workbuddy"
         admin("init", "--clients", members)
         admin("create", "handoff", "--title", "Release review", "--goal", "Verify the build",
