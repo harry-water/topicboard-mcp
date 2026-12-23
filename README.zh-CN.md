@@ -88,7 +88,9 @@ python3 docs/demos/replay.py
 
 ## 接入你常用的 AI 工具
 
-支持 macOS 和 Linux，运行时只用 Python 3.9+ 标准库。每个客户端各自启动一个 stdio MCP 进程。无需为 TopicBoard 注册账号、部署常驻服务或开放网络端口。也可以直接查看自动生成的只读 Markdown 进度记录。
+支持 macOS 和 Linux，运行时只用 Python 3.9+ 标准库。[Windows 原生候选版](docs/windows.md)以 Python 3.12 和本地 NTFS 卷为验证环境。每个客户端各自启动一个 stdio MCP 进程。无需为 TopicBoard 注册账号、部署常驻服务或开放网络端口。也可以直接查看自动生成的只读 Markdown 进度记录。
+
+Windows 候选版已验证 **豆包工作** 和 **千问办公** 的本地 MCP 读写，以及 **WorkBuddy** 的单主题只读接手。运行 `topicboard clients` 查看版本和配置格式。[配置、权限与常见问题](docs/windows.md)。
 
 ### 安装和初始化
 
@@ -182,7 +184,9 @@ uvx topicboard-mcp --client codex
 | 给下一个工具留几句话 | 如果每次只有一方改动，一份 Markdown 文件就够了。 |
 | 两个工具同时更新一项任务 | TopicBoard 会检查主题版本。后写入的工具可以先读新增内容，再决定怎么改。 |
 | 让两个工具独立审稿 | 用 TopicBoard 的盲评模式。通过 MCP 读取时，双方看不到彼此的意见，直到你在终端揭晓。 |
-| 自动唤起下一个工具，或让多台电脑协作 | 可以考虑工作流引擎或联网协作服务。使用 TopicBoard 时，每一轮都由你在同一台电脑上发起。 |
+| 第二台电脑接力，或按时接手 | 可通过已有受信 SSH 访问同一台主机的本地库。按时执行由客户端负责。[配置与限制](docs/windows.md) |
+| 按事件提醒 | `topicboard wake` 发送一次本机信号、请求任务栏提醒或生成 WorkBuddy 草稿。通过本地回执防止重复投递。提交和完成须另行核对。 |
+| 在 Windows 等待指定接力记录 | `topicboard wait` 监听一次本地视图变更，核对指定版本、双方、记录类型、事项和请求号，返回 JSON 回执。应用的启动和提交由调用方控制。[试用方法](docs/windows.md) |
 
 ## 接手真实测试
 

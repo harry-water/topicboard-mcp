@@ -142,6 +142,9 @@ def save_managed(folder: Path, name: str, text: str) -> None:
     check(not dest.is_symlink(), "UNSAFE_FILE")
     if dest.exists():
         check(dest.is_file() and dest.stat().st_nlink == 1, "UNSAFE_FILE")
+        if os.name == "nt":
+            from .winfiles import verify
+            verify(dest)
         with dest.open(encoding="utf-8") as fh:
             check(fh.readline().rstrip() == MARK, "FOREIGN_FILE")
     fd, tmp_path = tempfile.mkstemp(prefix=".pending-", dir=folder)
@@ -149,9 +152,14 @@ def save_managed(folder: Path, name: str, text: str) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(MARK + "\n" + text.rstrip() + "\n")
             out.flush()
-            os.fchmod(out.fileno(), 0o400)
+            if os.name != "nt":
+                os.fchmod(out.fileno(), 0o400)
             os.fsync(out.fileno())
-        os.replace(tmp_path, dest)
+        if os.name == "nt":
+            from .winfiles import publish_view
+            publish_view(Path(tmp_path), dest)
+        else:
+            os.replace(tmp_path, dest)
     finally:
         if os.path.lexists(tmp_path):
             os.unlink(tmp_path)
@@ -275,6 +283,10 @@ def publish(conn: sqlite3.Connection, views: Path, lang: str = "en") -> None:
         # Older boards could use index.md as a topic ID. Avoid colliding
         # with INDEX.md without changing the stored ID or any events.
         view_name = topic_id
+        if os.name == "nt" and (topic_id.endswith(".") or
+                re.fullmatch(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", topic_id)):
+            # '@' is outside the topic ID alphabet. Hex preserves all trailing dots.
+            view_name = "@win-" + topic_id.encode("ascii").hex()
         if topic_id == "index.md" and not (root / topic_id).is_dir():
             view_name = "@index.md"
         last = fetch_events(conn, topic_id, PUBLIC, limit=1, last=True)[0]

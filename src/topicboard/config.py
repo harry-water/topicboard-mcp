@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
@@ -13,6 +14,8 @@ CONFIG_FILENAME = "config.json"
 
 
 def default_data_dir() -> Path:
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "TopicBoard" / "data"
     xdg = os.environ.get("XDG_DATA_HOME")
     if xdg:
         return Path(xdg).expanduser() / "topicboard"
@@ -52,8 +55,13 @@ def _read_config_file(data_dir: Path) -> dict:
     if not path.exists():
         return {}
     check(not path.is_symlink() and path.is_file(), "UNSAFE_FILE")
-    st = path.stat()
-    check(st.st_uid == os.getuid() and not (st.st_mode & 0o077), "UNSAFE_FILE")
+    if os.name == "nt":
+        from .winfiles import verify
+        verify(data_dir, directory=True)
+        verify(path)
+    else:
+        st = path.stat()
+        check(st.st_uid == os.getuid() and not (st.st_mode & 0o077), "UNSAFE_FILE")
     try:
         obj = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
@@ -80,8 +88,8 @@ def write_config(settings: Settings) -> Path:
         "lang": settings.lang,
         "tz": settings.tz,
     }
-    tmp = settings.data_dir / f".{CONFIG_FILENAME}.tmp.{os.getpid()}"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd, tmp_name = tempfile.mkstemp(prefix=".config-", dir=settings.data_dir)
+    tmp = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
@@ -103,6 +111,9 @@ def load_settings(
     tz: Optional[str] = None,
 ) -> Settings:
     raw_data = data_dir or os.environ.get("TOPICBOARD_DATA_DIR") or default_data_dir()
+    if os.name == "nt":
+        from .winfiles import local_path
+        local_path(Path(raw_data))
     resolved_data = Path(raw_data).expanduser().resolve()
     file_cfg = _read_config_file(resolved_data) if resolved_data.exists() else {}
 
@@ -113,6 +124,8 @@ def load_settings(
         or default_views_dir()
     )
     views_path = Path(raw_views).expanduser()
+    if os.name == "nt":
+        local_path(views_path)
 
     raw_clients = (
         clients

@@ -24,6 +24,9 @@ class HandoffTests(unittest.TestCase):
         self.home = Path(tmp.name).resolve()
         self.env = dict(HOME=str(self.home), PYTHONPATH=str(SRC), PYTHONUTF8="1",
                         PATH=os.environ.get("PATH", os.defpath))
+        if os.name == "nt":
+            self.env.update(USERPROFILE=str(self.home), LOCALAPPDATA=str(self.home / "AppData/Local"),
+                            SYSTEMROOT=os.environ["SYSTEMROOT"], TEMP=str(self.home), TMP=str(self.home))
         self.db = Store(self.home / "data", self.home / "views", initialize=True)
         self.addCleanup(self.db.close)
         self.db.create("t", "Example", "Goal", "Scope", "project", "relay", "shared",
@@ -123,11 +126,11 @@ class HandoffTests(unittest.TestCase):
     def test_uvx_snippet_uses_launcher(self):
         folder = self.home / "bin"
         folder.mkdir()
-        launcher = folder / "uvx"
+        launcher = folder / ("uvx.exe" if os.name == "nt" else "uvx")
         launcher.touch(mode=0o700)
         snippet = self.cli("snippet", "--uvx", "--client", "b", extra={"PATH": str(folder)})
         entry = snippet["mcpServers"]["topicboard"]
-        self.assertEqual(entry["command"], str(launcher))
+        self.assertEqual(Path(entry["command"]), launcher)
         self.assertEqual(entry["args"][:3], ["topicboard-mcp", "--client", "b"])
 
     def test_reveal_and_create_are_committed_when_views_are_unavailable(self):

@@ -28,6 +28,9 @@ def ships_free(total, coupon):
 def board(mode):
     with tempfile.TemporaryDirectory(prefix="topicboard-demo-") as tmp, ExitStack() as stack:
         env = dict(HOME=tmp, PATH=os.defpath, PYTHONPATH=str(ROOT / "src"), PYTHONUTF8="1")
+        if os.name == "nt":
+            env.update(USERPROFILE=tmp, LOCALAPPDATA=str(Path(tmp) / "AppData/Local"),
+                       SYSTEMROOT=os.environ["SYSTEMROOT"], TMP=tmp, TEMP=tmp)
         cli = [sys.executable, "-B", "-m", "topicboard"]
 
         def admin(*args):

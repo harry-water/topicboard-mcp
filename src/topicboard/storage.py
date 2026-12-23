@@ -386,6 +386,10 @@ class Store:
     ) -> None:
         check(lang in LANGUAGES, "BAD_CONFIG", field="lang")
         check(tz in ("local", "utc"), "BAD_CONFIG", field="tz")
+        if os.name == "nt":
+            from .winfiles import local_path, verify
+            local_path(Path(data))
+            local_path(Path(views))
         resolved_data = Path(data).expanduser().resolve()
         if not initialize:
             check(
@@ -401,6 +405,14 @@ class Store:
         self.path = self.data / "topics.sqlite3"
         for suffix in ("", "-wal", "-shm", "-journal"):
             sidecar = self.data / (self.path.name + suffix)
+            if os.name == "nt":
+                if os.path.lexists(sidecar):
+                    try:
+                        verify(sidecar)
+                    except FileNotFoundError:
+                        if not suffix:
+                            raise
+                continue
             check(not sidecar.is_symlink(), "UNSAFE_FILE", path=str(sidecar))
             if sidecar.exists():
                 st = sidecar.stat()
@@ -541,6 +553,8 @@ class Store:
         topic: sqlite3.Row,
         client: str,
         args: Dict[str, Any],
+        *,
+        track: bool = True,
     ) -> Dict[str, Any]:
         topic_id = topic["topic_id"]
         cursor_key = (topic_id, client, args["session_id"])
@@ -559,12 +573,13 @@ class Store:
         else:
             history = fetch_events(conn, topic_id, client, limit=limit, last=True)[::-1]
             end = version
-        conn.execute(
-            """INSERT INTO client_cursors VALUES(?,?,?,?)
-               ON CONFLICT(topic_id, client, session_id)
-               DO UPDATE SET version=max(client_cursors.version, excluded.version)""",
-            (*cursor_key, end),
-        )
+        if track:
+            conn.execute(
+                """INSERT INTO client_cursors VALUES(?,?,?,?)
+                   ON CONFLICT(topic_id, client, session_id)
+                   DO UPDATE SET version=max(client_cursors.version, excluded.version)""",
+                (*cursor_key, end),
+            )
         out: Dict[str, Any] = {
             "ok": True,
             "client": client,
@@ -577,6 +592,15 @@ class Store:
         if not is_delta:
             out["state"] = compact_state(compute_state(conn, topic, client))
         return out
+
+    def read_snapshot(self, client: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Read without changing any session cursor or publishing Markdown."""
+        check_client_name(client)
+        validate("topic_read", args)
+        check(not args.get("use_cursor"), "CURSOR_DISABLED")
+        with self.tx(write=False) as conn:
+            topic = authorize(conn, args["topic_id"], client)
+            return self._read(conn, topic, client, args, track=False)
 
     def _mutate(
         self,
@@ -844,6 +868,9 @@ class Store:
                 if os.path.lexists(orphan):
                     os.unlink(orphan)
         dest = Path(raw_path).with_suffix(".sqlite3")
+        if os.name == "nt":
+            from .winfiles import verify
+            verify(Path(raw_path))
         os.chmod(raw_path, 0o400)
         os.rename(raw_path, dest)
         return dest

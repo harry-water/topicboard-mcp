@@ -2,3 +2,4 @@ include README.zh-CN.md server.json
 recursive-include examples *.py
 recursive-include rules *.md *.mdc
 include scripts/check_versions.py
+include docs/windows.md

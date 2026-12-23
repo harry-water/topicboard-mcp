@@ -5,6 +5,7 @@ One JSON-RPC 2.0 message per line over stdio. Zero network listeners, zero shell
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sqlite3
@@ -12,7 +13,8 @@ import sys
 from typing import Any, BinaryIO, Dict, List, Optional, Tuple
 
 from topicboard.config import load_settings
-from topicboard.policy import RELEASE, TOOLS, Problem, check_client_name
+from topicboard.policy import RELEASE, TOOLS, Problem, check, check_client_name, private_dir
+from topicboard.scope import Scope, add_scope_args
 from topicboard.storage import Store
 
 PROTO = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -54,6 +56,9 @@ class _Board:
     def call(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
         return self.get().call(*args, **kwargs)
 
+    def read_snapshot(self, client, args):
+        return self.get().read_snapshot(client, args)
+
 
 def serve(
     store: Store | _Board,
@@ -62,11 +67,14 @@ def serve(
     sink: BinaryIO,
     *,
     can_render: bool = True,
+    scope: Optional[Scope] = None,
+    audit=None,
 ) -> None:
     check_client_name(client)
     initialized = False
     ready = False
-    tool_names = {tool["name"] for tool in TOOLS}
+    tools = scope.tools() if scope else TOOLS
+    tool_names = {tool["name"] for tool in tools}
 
     def send(rid: Any, body: Dict[str, Any]) -> None:
         line = dump_json({"jsonrpc": "2.0", "id": rid, **body}) + "\n"
@@ -135,14 +143,20 @@ def serve(
             error(rid, -32002, "Not initialized")
             continue
         elif method == "tools/list":
-            result = {"tools": TOOLS}
+            result = {"tools": tools}
         elif method == "tools/call":
             name = params.get("name")
             if type(name) is not str or name not in tool_names:
                 error(rid, -32602, "Unknown tool")
                 continue
             try:
-                answer = store.call(client, name, params.get("arguments", {}), can_render=can_render)
+                arguments = params.get("arguments", {})
+                if scope:
+                    scope.require(name, arguments)
+                if scope and name == "topic_read":
+                    answer = store.read_snapshot(client, arguments)
+                else:
+                    answer = store.call(client, name, arguments, can_render=can_render)
             except Problem as exc:
                 answer = exc.body
             except sqlite3.OperationalError as exc:
@@ -158,6 +172,12 @@ def serve(
         else:
             error(rid, -32601, "Method not found")
             continue
+        if audit is not None and method in ("initialize", "tools/list", "tools/call"):
+            try:
+                audit(method, name if method == "tools/call" else None,
+                      not result.get("isError", False))
+            except OSError:
+                print("TopicBoard: local receipt unavailable", file=sys.stderr)
         send(rid, {"result": result})
 
 
@@ -165,7 +185,8 @@ def run_mcp_args(args: argparse.Namespace) -> None:
     os.umask(0o077)
     check_client_name(args.client)
     env_no_render = os.environ.get("TOPICBOARD_NO_RENDER", "").strip().lower() in ("1", "true", "yes")
-    can_render = not (args.no_render or env_no_render)
+    scope = Scope.from_args(args)
+    can_render = not (args.no_render or env_no_render or (scope and scope.access == "read"))
     board = _Board(args)
     try:
         try:
@@ -176,7 +197,19 @@ def run_mcp_args(args: argparse.Namespace) -> None:
         else:
             if can_render and db.flush() == "pending":
                 print("TopicBoard: Markdown projection pending", file=sys.stderr)
-        serve(board, args.client, sys.stdin.buffer, sys.stdout.buffer, can_render=can_render)
+        def audit(method, tool, ok):
+            import uuid
+            if board.db is None:
+                return
+            directory = private_dir(board.db.data / "connections")
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            # Unique receipts, no arguments, request bodies, output or environment.
+            with (directory / (uuid.uuid4().hex + ".json")).open("x", encoding="utf8") as f:
+                json.dump(dict(at=now, pid=os.getpid(), parent=os.getppid(),
+                               client=args.client, topic=scope.topic, access=scope.access,
+                               method=method, tool=tool, ok=ok), f)
+        serve(board, args.client, sys.stdin.buffer, sys.stdout.buffer, can_render=can_render,
+              scope=scope, audit=audit if getattr(args, "receipts", False) else None)
     finally:
         if board.db is not None:
             board.db.close()
@@ -194,6 +227,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         action="store_true",
         help="Skip writing Markdown views from this client (useful for sandboxed clients without views_dir access).",
     )
+    add_scope_args(parser)
     parser.add_argument("--data-dir", help="Override SQLite data directory")
     parser.add_argument("--views-dir", help="Override rendered Markdown views directory")
     parser.add_argument("--lang", choices=["en", "zh"], help="Override Markdown view language")

@@ -89,7 +89,9 @@ If TopicBoard helped you pick up a real task, a star helps others find it. [Got 
 
 ## Connect your apps
 
-TopicBoard runs on macOS and Linux with Python 3.9+ and the standard library. Each app starts its own stdio MCP process. There’s no extra account, background daemon or network port to manage. You can also read progress in the generated Markdown files.
+TopicBoard runs on macOS and Linux with Python 3.9+ and the standard library. The [native Windows release candidate](docs/windows.md) targets Python 3.12 and a local NTFS volume. Each app starts its own stdio MCP process. There’s no extra account, background daemon or network port to manage. You can also read progress in the generated Markdown files.
+
+The Windows candidate supports native read/write handoffs in **Doubao Work** (豆包工作) and **QwenWork** (千问办公), plus a tested single-topic, read-only MCP connection in **WorkBuddy**. Run `topicboard clients` for version and format details. [Windows setup and scope](docs/windows.md).
 
 ### Install once
 
@@ -185,7 +187,8 @@ For a source checkout, substitute `PYTHONPATH="$PWD/src" python3 -m topicboard` 
 | Leave a note for the next app | A Markdown file works well when one writer edits it at a time. |
 | Update a task from two apps at once | TopicBoard checks the topic version so the second writer can read any changes before retrying. |
 | Get two independent reviews | In blind mode, each app’s review stays hidden from the other over MCP until you reveal both from the CLI. |
-| Start agents automatically or work across machines | Consider a workflow runner or a networked service. With TopicBoard, you start each turn on the same computer. |
+| Connect a second computer or schedule a handoff | Use an existing trusted SSH channel to reach one local board. A client can run its own timed task. [Windows setup](docs/windows.md) |
+| Wait for a specific Windows relay checkpoint | `topicboard wait` verifies the version, clients, kind, subject and request ID. `topicboard wake` adds a durable claim for a local signal, taskbar alert or WorkBuddy draft request. Application submission and completion require separate checks. [Windows guide](docs/windows.md) |
 
 ## Hand off a real test
 
