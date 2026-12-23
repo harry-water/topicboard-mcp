@@ -41,12 +41,12 @@ jobs:
             python-version: "3.12"
           - os: ubuntu-latest
             python-version: "3.13"
-          # Exercise both Apple silicon and Intel runners.
-          - os: macos-latest
+          # Pin the two Mac images so a latest-image rollover cannot move both lanes.
+          - os: macos-15
             python-version: "3.9"
           - os: macos-26-intel
             python-version: "3.12"
-          - os: macos-latest
+          - os: macos-15
             python-version: "3.13"
 
     steps:
