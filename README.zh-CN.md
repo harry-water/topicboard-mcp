@@ -298,6 +298,23 @@ topicboard create release-review --mode relay --title "版本复核" \
 - **回执**　建题或揭晓返回 `committed: true` 且 `projection: pending` 说明已经提交。若执行的是揭晓，成员此时已能看到答案。请用 `topicboard show` 核对，修复视图访问后在同一工作台执行 `topicboard render`，不要重复操作。
 - **可见范围**　`shared` 和 `public` 在 MCP 内限成员访问。即使只有部分成员参加，生成的 Markdown 也在公共视图目录，具备目录读取权限的程序都能看到。`restricted` 和 `private` 为冻结主题，仅本机 CLI 可见。揭晓前盲测答案不写入共享视图。
 
+## 进程内嵌入
+
+自带的服务端每个客户端起一个进程。若一个常驻进程同时服务多个 agent（共享 MCP 宿主、调度器、测试运行器），每次调用新建一个 `Store`，并把当前身份传给 `Store.call`：
+
+```python
+from topicboard.storage import Store
+
+def call(data, views, client, tool, **args):
+    store = Store(data, views, lang="zh", tz="local")
+    try:
+        return store.call(client, tool, args)
+    finally:
+        store.close()
+```
+
+每次调用新建 `Store` 开销很小，各自持有一条 SQLite 连接，在工作线程里调用也安全。此时身份不取自启动参数，而由每次调用显式声明。可运行版本见 [examples/embed.py](examples/embed.py)。
+
 ## 信任边界
 
 适用于同一系统账号下彼此信任的客户端。名称由启动参数声明，能访问本机文件的程序可能直接读取数据库、备份、视图，也可以使用其他端的名称。请把敏感材料留在原处，由人通过本机 CLI 决定建题和揭晓。
