@@ -16,7 +16,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from topicboard.config import load_settings, write_config
+from topicboard.config import default_views_dir, load_settings, write_config
 from topicboard.policy import Problem
 from topicboard.server import dump_json, serve
 from topicboard.storage import Store, verify_integrity
@@ -722,6 +722,17 @@ class TopicBoardTestCase(unittest.TestCase):
             self.assertEqual(opened.views, self.views.resolve())
             self.assertEqual(opened.lang, "zh")
             self.assertEqual(opened.tz, "utc")
+        finally:
+            opened.close()
+
+    def test_store_open_without_config_uses_default_views(self) -> None:
+        # Store(initialize=True) writes no config.json; open() must still work
+        # for such a board and fall back to the same defaults the CLI uses.
+        opened = Store.open(self.data)
+        try:
+            self.assertEqual(opened.views, default_views_dir().resolve())
+            self.assertEqual(opened.lang, "en")
+            self.assertEqual(opened.tz, "local")
         finally:
             opened.close()
 

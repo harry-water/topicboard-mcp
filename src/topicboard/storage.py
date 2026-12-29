@@ -454,14 +454,14 @@ class Store:
         `Store(...)` takes explicit settings; a caller that only knows the data
         directory would otherwise render English views with the default time
         zone and write views to the wrong place. An explicit `views` overrides
-        the configured directory.
+        the configured directory. A board created with `Store(initialize=True)`
+        has no config.json yet, so like the CLI it falls back to the default
+        views directory, English, local time.
         """
-        from .config import read_board_config
+        from .config import default_views_dir, read_board_config
 
         cfg = read_board_config(data)
-        target_views = views if views is not None else cfg.get("views_dir")
-        check(target_views is not None, "BAD_CONFIG", field="views_dir",
-              hint="Pass views= or keep views_dir in config.json.")
+        target_views = views if views is not None else (cfg.get("views_dir") or default_views_dir())
         return cls(data, Path(target_views), lang=cfg.get("lang") or "en", tz=cfg.get("tz") or "local")
 
     def close(self) -> None:
