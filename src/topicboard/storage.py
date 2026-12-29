@@ -443,6 +443,25 @@ class Store:
         check(self.c.execute("PRAGMA user_version").fetchone()[0] == 1, "SCHEMA_MISMATCH")
         self.c.execute("PRAGMA synchronous=FULL")
 
+    @classmethod
+    def open(cls, data: Path, views: Optional[Path] = None) -> "Store":
+        """Open an existing board using views/lang/tz from its config.json.
+
+        `Store(...)` takes explicit settings; a caller that only knows the data
+        directory would otherwise render English views with the default time
+        zone and write views to the wrong place. An explicit `views` overrides
+        the configured directory.
+        """
+        from .config import read_board_config
+
+        resolved = Path(data).expanduser().resolve()
+        cfg = read_board_config(resolved)
+        target_views = views if views is not None else cfg.get("views_dir")
+        if target_views is None:
+            raise Problem("BAD_CONFIG", field="views_dir",
+                          hint="Pass views= or keep views_dir in config.json.")
+        return cls(resolved, Path(target_views), lang=cfg.get("lang") or "en", tz=cfg.get("tz") or "local")
+
     def close(self) -> None:
         self.c.close()
 
@@ -620,7 +639,15 @@ class Store:
         ).fetchone()
         if existing:
             check(existing[0] == digest, "REQUEST_REUSED")
-            return {"ok": True, "replayed": True, "version": existing[1], "current_version": version}
+            replayed: Dict[str, Any] = {"ok": True, "replayed": True,
+                                        "version": existing[1], "current_version": version}
+            if tool == "topic_checkpoint" and args.get("kind") in ("verified", "conflict", "decision"):
+                # A retried write must look like the first response, otherwise a
+                # caller polling for `conflict` treats the replay as clean.
+                replayed["conflict"] = (
+                    args.get("subject", "") in compute_state(conn, topic, client)["conflicts"]
+                )
+            return replayed
 
         check(not topic["closed"], "CLOSED")
         check(args["base_version"] == version, "VERSION_CONFLICT", version=version)

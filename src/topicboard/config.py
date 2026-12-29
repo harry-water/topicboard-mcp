@@ -79,6 +79,18 @@ def _read_config_file(data_dir: Path) -> dict:
     return obj
 
 
+def read_board_config(data_dir: Path) -> dict:
+    """Public view of config.json for library callers opening an existing board.
+
+    Returns {} when the board directory or config.json is absent; validation is
+    the same as load_settings().
+    """
+    resolved = Path(data_dir).expanduser().resolve()
+    if not resolved.is_dir():
+        return {}
+    return _read_config_file(resolved)
+
+
 def write_config(settings: Settings) -> Path:
     settings.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = settings.data_dir / CONFIG_FILENAME
