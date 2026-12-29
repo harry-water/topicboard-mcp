@@ -322,6 +322,28 @@ Assignments record responsibility. They never run another agent, grant permissio
 - **Receipts.** If create or reveal returns `committed: true` with `projection: pending`, the change is already live. Revealed answers are visible to members. Check `topicboard show`, fix view access and run `topicboard render` on the same board. Do not repeat the action.
 - **Visibility.** MCP limits `shared` and `public` topics to listed members. Both render to a common Markdown directory, even for a subset of clients. Any program with access to that directory can read the files. `restricted` and `private` are frozen, CLI-only topics. Blind answers stay out of shared views until reveal.
 
+## Embed in one process
+
+The bundled server starts one process per client. If a single long-lived
+process serves several agents (a shared MCP host, a scheduler, a test runner),
+open a `Store` per call and pass the acting client to `Store.call`:
+
+```python
+from topicboard.storage import Store
+
+def call(data, views, client, tool, **args):
+    store = Store(data, views, lang="en", tz="utc")
+    try:
+        return store.call(client, tool, args)
+    finally:
+        store.close()
+```
+
+A short-lived `Store` per call is cheap, and each call keeps its own SQLite
+connection, so it is safe from worker threads. Client names are not taken from
+argv here; every call declares who is acting. See
+[examples/embed.py](examples/embed.py) for a runnable version.
+
 ## Reference
 
 ### MCP Tools (exposed to AI clients)
