@@ -264,6 +264,10 @@ def compute_state(conn: sqlite3.Connection, topic: sqlite3.Row, branch: str) -> 
     }
 
 
+# Checkpoint kinds whose response carries the `conflict` flag.
+_CONFLICT_KINDS = ("verified", "conflict", "decision")
+
+
 def compact_state(state_obj: Dict[str, Any]) -> Dict[str, Any]:
     """Return a bounded snapshot; full history remains pageable via since_version."""
     out: Dict[str, Any] = {"latest": state_obj["latest"]}
@@ -454,13 +458,11 @@ class Store:
         """
         from .config import read_board_config
 
-        resolved = Path(data).expanduser().resolve()
-        cfg = read_board_config(resolved)
+        cfg = read_board_config(data)
         target_views = views if views is not None else cfg.get("views_dir")
-        if target_views is None:
-            raise Problem("BAD_CONFIG", field="views_dir",
-                          hint="Pass views= or keep views_dir in config.json.")
-        return cls(resolved, Path(target_views), lang=cfg.get("lang") or "en", tz=cfg.get("tz") or "local")
+        check(target_views is not None, "BAD_CONFIG", field="views_dir",
+              hint="Pass views= or keep views_dir in config.json.")
+        return cls(data, Path(target_views), lang=cfg.get("lang") or "en", tz=cfg.get("tz") or "local")
 
     def close(self) -> None:
         self.c.close()
@@ -641,7 +643,7 @@ class Store:
             check(existing[0] == digest, "REQUEST_REUSED")
             replayed: Dict[str, Any] = {"ok": True, "replayed": True,
                                         "version": existing[1], "current_version": version}
-            if tool == "topic_checkpoint" and args.get("kind") in ("verified", "conflict", "decision"):
+            if tool == "topic_checkpoint" and args.get("kind") in _CONFLICT_KINDS:
                 # A retried write must look like the first response, otherwise a
                 # caller polling for `conflict` treats the replay as clean.
                 replayed["conflict"] = (
@@ -723,7 +725,7 @@ class Store:
             "version": new_version,
             "current_version": new_version,
         }
-        if kind in ("verified", "conflict", "decision"):
+        if kind in _CONFLICT_KINDS:
             out["conflict"] = sub in compute_state(conn, topic, client)["conflicts"]
         return out
 

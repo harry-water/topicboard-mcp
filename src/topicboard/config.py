@@ -82,13 +82,10 @@ def _read_config_file(data_dir: Path) -> dict:
 def read_board_config(data_dir: Path) -> dict:
     """Public view of config.json for library callers opening an existing board.
 
-    Returns {} when the board directory or config.json is absent; validation is
-    the same as load_settings().
+    Returns {} when config.json is absent; the file-level validation is the
+    same as in load_settings().
     """
-    resolved = Path(data_dir).expanduser().resolve()
-    if not resolved.is_dir():
-        return {}
-    return _read_config_file(resolved)
+    return _read_config_file(Path(data_dir).expanduser().resolve())
 
 
 def write_config(settings: Settings) -> Path:

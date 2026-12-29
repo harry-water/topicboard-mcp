@@ -16,6 +16,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from topicboard.config import load_settings, write_config
 from topicboard.policy import Problem
 from topicboard.server import dump_json, serve
 from topicboard.storage import Store, verify_integrity
@@ -711,8 +712,6 @@ class TopicBoardTestCase(unittest.TestCase):
         # A board initialized with explicit settings must reopen the same way
         # from its data directory alone; otherwise library callers silently
         # render English views into the default folder.
-        from topicboard.config import load_settings, write_config
-
         settings = load_settings(
             data_dir=self.data, views_dir=self.views, clients="claude,codex",
             lang="zh", tz="utc",
@@ -728,18 +727,18 @@ class TopicBoardTestCase(unittest.TestCase):
 
     def test_replayed_checkpoint_keeps_conflict_flag(self) -> None:
         self._create_parallel()
-        base = {
+        req = {
             "topic_id": "api-refactor", "session_id": "c1", "base_version": 1,
             "request_id": "r-1", "subject": "metric", "kind": "verified",
             "summary": "p99 is 18ms", "evidence": "bench #1", "next_step": "review",
         }
-        self.assertFalse(self.store.call("claude", "topic_checkpoint", base).get("conflict", False))
-        second = {**base, "session_id": "x1", "base_version": 2, "request_id": "r-2", "summary": "p99 is 22ms"}
-        first_other = self.store.call("codex", "topic_checkpoint", second)
-        self.assertTrue(first_other["conflict"])
-        replay = self.store.call("codex", "topic_checkpoint", second)
+        self.assertFalse(self.store.call("claude", "topic_checkpoint", req)["conflict"])
+        other_req = {**req, "session_id": "x1", "base_version": 2, "request_id": "r-2", "summary": "p99 is 22ms"}
+        first_write = self.store.call("codex", "topic_checkpoint", other_req)
+        self.assertTrue(first_write["conflict"])
+        replay = self.store.call("codex", "topic_checkpoint", other_req)
         self.assertTrue(replay["replayed"])
-        self.assertEqual(replay.get("conflict"), first_other["conflict"])
+        self.assertEqual(replay["conflict"], first_write["conflict"])
 
 
 if __name__ == "__main__":
